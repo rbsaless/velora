@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notas</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<aside id="side">
+  <div style="display:flex;gap:6px"><input id="q" placeholder="🔍 Buscar notas…"><button id="sc" title="Recolher barra">«</button></div>
+  <div style="display:flex;gap:6px"><button id="nn" style="flex:1">＋ Página</button><button id="th" title="Alternar modo escuro/claro">🌙</button></div>
+  <div id="tr"></div>
+  <div style="display:flex;gap:6px"><button id="ex" style="flex:1" title="Salvar tudo em um arquivo .json">💾 Salvar .json</button><button id="im" style="flex:1" title="Importar um .json salvo">📂 Importar</button></div>
+  <button id="cloud" title="Backup no Google Drive">☁ Nuvem (Google Drive)</button>
+</aside>
+<main>
+  <div class="empty" id="empty" hidden>Nenhuma nota. Crie uma à esquerda. <button id="hb2">☰ Abrir barra</button></div>
+  <div id="main" style="display:contents">
+    <div id="top"><button id="hb">☰</button><button id="pi" title="Mudar ícone">📄</button><input id="ti" placeholder="Sem título"><span id="st" style="color:#f66"></span>
+      <button id="wd" title="Largura da página: centralizada ou total">⇔ Largura</button><button id="fav">☆</button><button id="md">⬇ .md</button><button id="mv">Mover</button><button id="dl">🗑</button></div>
+    <div id="bc"></div>
+    <div id="tb">
+      <button data-a="h1">H1</button><button data-a="h2">H2</button><button data-a="h3">H3</button><i></i>
+      <button data-a="b"><b>B</b></button><button data-a="i"><i>I</i></button><button data-a="u"><u>U</u></button><button data-a="s"><s>S</s></button><button data-a="code">&lt;/&gt;</button><i></i>
+      <button data-a="fc"><u style="text-decoration-color:#f55">A</u></button><button data-a="bg" style="background:#8a7a1d">A</button><i></i>
+      <button data-a="ul">• Lista</button><button data-a="ol">1. Lista</button><button data-a="todo">☑ Tarefa</button><button data-a="quote">❝</button><button data-a="call">💡</button><button data-a="pre">{ }</button><button data-a="hr">—</button><button data-a="link">🔗</button><button data-a="img">🖼</button><button data-a="tab" title="Tabela">▦</button><button data-a="col2" title="Colunas">▥</button><button data-a="tog" title="Bloco recolhível">▸</button><button data-a="pg" title="Nova subpágina">📄＋</button><i></i>
+      <button data-a="undo">↶</button><button data-a="redo">↷</button><button data-a="clr">Tx</button><i></i>
+      <button data-a="l">⇤</button><button data-a="c">↔</button><button data-a="r">⇥</button><i></i>
+      <select id="ff"><option value="">Fonte</option><option value="Inter,system-ui,sans-serif">Padrão</option><option value="Georgia,serif">Serif</option><option value="ui-monospace,Consolas,monospace">Mono</option><option value="cursive">Cursiva</option></select>
+      <select id="fs"><option value="">Tamanho</option><option value="2">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="6">Enorme</option></select>
+    </div>
+    <div id="ed" contenteditable="true" spellcheck="true"></div>
+  </div>
+</main>
+<div id="pop" hidden></div><div id="sl" hidden></div><div id="dh" hidden draggable="true" title="Arraste para mover, clique para opções">⋮⋮</div><div id="tt" hidden><button data-t="ar">+ linha</button><button data-t="ac">+ coluna</button><button data-t="dr">− linha</button><button data-t="dc">− coluna</button><button data-t="dt">🗑 tabela</button></div>
+<input type="file" id="file" accept="image/*" hidden><input type="file" id="jf" accept=".json,application/json" hidden>
+<div id="ov2" hidden><div><b id="ovt"></b><p id="ovp" style="margin:0;color:var(--m)"></p><div id="ovb" style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap"></div></div></div><div id="ov3" hidden><div>
+ <b style="font-size:20px">☁ Nuvem (Google Drive)</b>
+ <p style="margin:0;color:var(--m)">Seu backup fica numa pasta escondida do app no <b>seu</b> Google Drive. Só a sua conta Google consegue ler. Em outro aparelho: abra o app, entre com a mesma conta e clique em <b>Restaurar da nuvem</b>.</p>
+ <b id="cst"></b>
+ <span style="color:var(--m)">ID do cliente (Client ID) do Google</span>
+ <div style="display:flex;gap:8px"><input id="cid" placeholder="123456-abc.apps.googleusercontent.com"><button id="cidb" class="bd">Guardar ID</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="csv">☁ Salvar agora</button><button class="bd" id="crs">⬇ Restaurar da nuvem</button><button class="bd" id="cdc">Desconectar</button></div>
+ <div id="cmsg" style="min-height:1.4em"></div>
+ <details><summary style="cursor:pointer;font-weight:600">Como pegar o ID do cliente (uma vez só, grátis)</summary>
+ <ol style="color:var(--m);padding-left:20px;margin:8px 0">
+ <li>Abra <b>console.cloud.google.com</b> e crie um projeto (qualquer nome).</li>
+ <li>Menu <b>APIs e serviços → Biblioteca</b>, procure <b>Google Drive API</b> e clique em <b>Ativar</b>.</li>
+ <li><b>Tela de permissão OAuth</b>: tipo <b>Externo</b>, preencha nome e e-mail e, em <b>Usuários de teste</b>, adicione o seu e-mail Google.</li>
+ <li><b>Credenciais → Criar credenciais → ID do cliente OAuth</b>, tipo <b>Aplicativo da Web</b>.</li>
+ <li>Em <b>Origens JavaScript autorizadas</b> coloque o endereço onde o app abre, por exemplo <code>http://localhost:8000</code>. Abrir o arquivo direto (<code>file://</code>) não funciona: dentro da pasta do app rode <code>python -m http.server 8000</code> e abra <code>http://localhost:8000</code>.</li>
+ <li>Copie o ID (termina em <code>.apps.googleusercontent.com</code>), cole acima e clique em <b>Guardar ID</b>.</li></ol></details>
+ <div style="text-align:right"><button id="ccl" class="bd">Fechar</button></div>
+</div></div>
+<div id="toast" hidden></div>
+<div id="ov" hidden><div><b>Markdown da nota</b><textarea id="ta" readonly></textarea>
+  <div style="display:flex;gap:6px;justify-content:flex-end"><button id="cp">Copiar</button><button id="dw">Baixar .md</button><button id="cl">Fechar</button></div></div></div>
+<script src="app.js"></script></body></html>

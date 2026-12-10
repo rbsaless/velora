@@ -45,8 +45,10 @@ $('#mv').onclick=e=>{const i=get(S.cur),f=[['root','📁 Raiz'],...S.items.filte
 function pop(b,h,f){const p=$('#pop');p.innerHTML=h;p.hidden=false;const r=b.getBoundingClientRect();p.style.left=Math.max(4,Math.min(r.left,innerWidth-250))+'px';p.style.top=r.bottom+6+'px';
  p.onclick=e=>{const t=e.target.closest('[data-c]');if(t){p.hidden=true;f(t.dataset.c)}};const ins=[...p.querySelectorAll('input')];ins.forEach(n=>n.onkeydown=e=>{if(e.key=='Enter')p.querySelector('button').click()});(ins.find(x=>!x.value)||ins[0]||{focus(){}}).focus()}
 document.addEventListener('mousedown',e=>{if(!e.target.closest('#pop'))$('#pop').hidden=true});
-const COL=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#4dd4ac','#4dabf7','#9775fa','#f783ac','#ffffff','#868e96'],
-SW=COL.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')+'<div class="it" data-c="d">Padrão (remover cor)</div>';
+const COLF=['#e5484d','#f08c3a','#d9a406','#3fb06b','#1aa39a','#3b8eea','#8e6cf0','#e0539b','#9b9aa8'],
+COLB=['rgba(255,99,99,.32)','rgba(255,169,77,.34)','rgba(255,212,59,.38)','rgba(105,219,124,.30)','rgba(77,212,172,.30)','rgba(77,171,247,.32)','rgba(151,117,250,.34)','rgba(247,131,172,.32)','rgba(134,142,150,.30)'],
+mkSw=(l,t)=>l.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')+`<div class="it" data-c="d">${t}</div>`,
+SWF=mkSw(COLF,'Padrão (remover cor)'),SWB=mkSw(COLB,'Sem destaque');
 /* ---------- editor commands ---------- */
 document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))sr=s.getRangeAt(0).cloneRange();tbar();bubble()});
 function ex(c,v){ed.focus();if(sr){const s=getSelection();s.removeAllRanges();s.addRange(sr)}document.execCommand(c,false,v)}
@@ -63,8 +65,8 @@ col2:()=>cols(2),col3:()=>cols(3),pg:()=>subpage(),
 tog:()=>ex('insertHTML','<div class="tg"><div class="th"><span class="ar" contenteditable="false">▾</span><span>Alternar</span></div><div class="tc">Conteúdo</div></div><p><br></p>')};
 $('#tb').onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()};
 const caretA=()=>{let r=sr&&sr.getBoundingClientRect();if(!r||(!r.top&&!r.bottom)){const n=sr&&sr.startContainer,el=n&&(n.nodeType==3?n.parentElement:n);r=el?el.getBoundingClientRect():{left:300,bottom:200}}return{getBoundingClientRect:()=>r}};
-A.fc=b=>pop(b||caretA(),SW,c=>ex('foreColor',c=='d'?getComputedStyle(ed).color:c));
-A.bg=b=>pop(b||caretA(),SW,c=>ex('hiliteColor',c=='d'?'transparent':c));
+A.fc=b=>pop(b||caretA(),SWF,c=>ex('foreColor',c=='d'?getComputedStyle(ed).color:c));
+A.bg=b=>pop(b||caretA(),SWB,c=>ex('hiliteColor',c=='d'?'transparent':c));
 A.link=b=>pop(b||caretA(),`<input id="ln" placeholder="Nome do link" value="${esc(sr?sr.toString():'')}"><input id="lu" placeholder="https://…"><button data-c="ok">OK</button>`,()=>{let u=$('#lu').value.trim(),n=$('#ln').value.trim();if(!u)return;if(!/^(https?:|mailto:)/.test(u))u='https://'+u;ex('insertHTML',`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n||u)}</a>&nbsp;`)});
 $('#tb').onclick=e=>{const b=e.target.closest('button');if(b)A[b.dataset.a](b)};
 /* a barra de formatação só aparece flutuando quando há texto selecionado */

@@ -1,8 +1,8 @@
-:root{--bg:#1c1737;--p:#2a2350;--p2:#352c63;--b:#4a3f87;--t:#ece9ff;--m:#a9a2d6;--ac:#8b7bff;--cd:#00000040;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:light){:root:not([data-theme]){--bg:#f6f4ff;--p:#fff;--p2:#ebe8fb;--b:#cfc8f2;--t:#241d4a;--m:#6d65a3;--ac:#6c58f0;--cd:#0000000f}}
-:root[data-theme="black"]{--bg:#0a0a0c;--p:#131316;--p2:#1d1d22;--b:#2b2b32;--t:#e9e9ee;--m:#8d8d99;--ac:#a594ff;--cd:#00000070;color-scheme:dark}
-:root[data-theme="grafite"]{--bg:#191919;--p:#202020;--p2:#2c2c2c;--b:#383838;--t:#ebebeb;--m:#9a9a9a;--ac:#7f9cf5;--cd:#00000055;color-scheme:dark}
-:root[data-theme="light"]{--bg:#f6f4ff;--p:#fff;--p2:#ebe8fb;--b:#cfc8f2;--t:#241d4a;--m:#6d65a3;--ac:#6c58f0;--cd:#0000000f}
+:root{--bg:#171329;--p:#1f1a38;--p2:#2a2450;--b:#3a3266;--t:#eeeaff;--m:#a59fd0;--ac:#9b8cff;--cd:#00000040;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme]){--bg:#fcfbff;--p:#f3f1fa;--p2:#e8e4f6;--b:#dad4ee;--t:#25204a;--m:#665f94;--ac:#6552e6;--cd:#2a1f6a0f;color-scheme:light}}
+:root[data-theme="black"]{--bg:#09090b;--p:#111114;--p2:#1b1b20;--b:#27272e;--t:#ededf2;--m:#8f8f9c;--ac:#b3a5ff;--cd:#00000080;color-scheme:dark}
+:root[data-theme="grafite"]{--bg:#1b1c1f;--p:#232428;--p2:#2d2e33;--b:#3a3b41;--t:#e9eaed;--m:#9b9da6;--ac:#7ba3ff;--cd:#00000055;color-scheme:dark}
+:root[data-theme="light"]{--bg:#fcfbff;--p:#f3f1fa;--p2:#e8e4f6;--b:#dad4ee;--t:#25204a;--m:#665f94;--ac:#6552e6;--cd:#2a1f6a0f;color-scheme:light}
 *{box-sizing:border-box}html,body{height:100%;margin:0}[hidden]{display:none!important}
 body{display:flex;background:var(--bg);color:var(--t);font:15px/1.6 Inter,system-ui,sans-serif}
 button,select,input{font:inherit;color:inherit}
@@ -99,3 +99,43 @@ main{padding:0 clamp(16px,6vw,96px);overflow-y:auto}
 #ov3 .bd{border:1px solid var(--b);color:var(--t);padding:6px 12px}
 #ov3 .pri{background:var(--ac);color:#fff;padding:7px 14px;font-weight:600}
 #cloud{width:100%}
+
+
+/* ---- refinamento de layout (v2) ---- */
+*{scrollbar-width:thin;scrollbar-color:var(--b) transparent}
+::selection{background:color-mix(in srgb,var(--ac) 35%,transparent)}
+button:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button,.row{transition:background .15s,color .15s,border-color .15s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* barra lateral */
+#side{width:264px;border-right:1px solid var(--b);gap:6px;padding:12px 10px}
+#side input{border:1px solid transparent}#side input:focus{outline:0;border-color:var(--ac)}
+#side>div>button,#cloud{border:1px solid var(--b);border-radius:8px;padding:5px 10px}
+#nn{background:color-mix(in srgb,var(--ac) 18%,transparent);border-color:color-mix(in srgb,var(--ac) 45%,transparent);color:var(--t)}
+#nn:hover{background:color-mix(in srgb,var(--ac) 28%,transparent)}
+.row{padding-top:5px;padding-bottom:5px;border-radius:7px}
+.row:hover{background:var(--p2)}
+.row.on{background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--t);font-weight:500}
+.h{font-size:12px;font-weight:600;margin:12px 8px 4px}
+/* topo da página */
+#top{gap:4px}#top button{opacity:.5}#top:hover button,#top button:focus-visible{opacity:1}
+#ti{letter-spacing:-.02em}
+#bc{font-size:13px;margin-bottom:4px}
+#top,#bc,#ed{max-width:820px}
+/* texto */
+#ed{font-size:16px;line-height:1.7}
+#ed h1{font-size:1.9em;letter-spacing:-.02em;margin:1em 0 .3em}#ed h2{margin:.9em 0 .3em}
+#ed blockquote{border-left-width:3px;border-radius:2px;margin:.8em 0}
+.callout{background:color-mix(in srgb,var(--ac) 10%,transparent);border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);border-radius:10px}
+.todo input{width:17px;height:17px}
+td,th{padding:7px 12px}th{font-weight:600}
+#ed .cb{border-color:var(--b);border-radius:10px}
+/* menus, barra flutuante e janelas */
+#tb,#pop,#sl,#tt{border-radius:12px;box-shadow:0 12px 36px #0005}
+#tb button,#tb select{border-radius:7px}
+.it,#sl div{padding:6px 10px}
+#ov,#ov2,#ov3{backdrop-filter:blur(4px)}
+#ov>div,#ov2>div,#ov3>div{border-radius:16px;box-shadow:0 20px 60px #0007}
+#toast{border-color:var(--b);box-shadow:0 8px 28px #0005}
+.sw{border-color:color-mix(in srgb,var(--t) 25%,transparent)}
+.sw:hover{outline:2px solid var(--ac)}

@@ -421,7 +421,9 @@ const blk = (t) =>
     code: () =>
       ex(
         "insertHTML",
-        "<code>" + esc(getSelection().toString() || "código") + "</code>\u200b",
+        '<code style="background-color: rgba(255,99,99,.32)">' +
+          esc(getSelection().toString() || "código") +
+          "</code>\u200b",
       ),
     ul: () => ex("insertUnorderedList"),
     ol: () => ex("insertOrderedList"),

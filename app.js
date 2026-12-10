@@ -703,7 +703,7 @@ $("#sl").onmousedown = (e) => {
   if (d) pick(+d.dataset.k);
 };
 ed.onkeydown = (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCaso() === "e") {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "e") {
     e.preventDefault();
     A.code();
     return;

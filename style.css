@@ -961,3 +961,24 @@ th {
 .sw:hover {
   outline: 2px solid var(--ac);
 }
+
+/* ---- indicador de armazenamento local ---- */
+#storage {
+  flex: none; padding: 10px 9px 8px; margin-top: 2px;
+  border: 1px solid var(--b); border-radius: 9px;
+  background: color-mix(in srgb, var(--p2) 38%, transparent); font-size: 12px;
+}
+.storage-head, .storage-details { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.storage-head { color:var(--t); font-weight:600; margin-bottom:7px; }
+#storage-percent, #storage-limit, #storage-note { color:var(--m); font-weight:400; }
+.storage-track { height:7px; overflow:hidden; border-radius:99px; background:var(--b); }
+#storage-fill { width:0; height:100%; border-radius:inherit; background:#16a36a; transition:width .22s ease, background-color .22s ease; }
+#storage-fill.warning { background:#d69e26; }
+#storage-fill.danger { background:#e07832; }
+#storage-fill.critical { background:#dc4545; }
+.storage-details { margin-top:6px; color:var(--t); }
+#storage-used { font-variant-numeric:tabular-nums; }
+#storage-note { margin-top:5px; font-size:10px; line-height:1.4; }
+#storage-warning { margin-top:6px; color:#e07832; font-size:11px; line-height:1.4; }
+#storage-warning[hidden] { display:none; }
+@media (prefers-reduced-motion:reduce) { #storage-fill { transition:none; } }

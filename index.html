@@ -9,6 +9,13 @@
   <div id="tr"></div>
   <div style="display:flex;gap:6px"><button id="ex" style="flex:1" title="Salvar tudo em um arquivo .json">💾 Salvar .json</button><button id="im" style="flex:1" title="Importar um .json salvo">📂 Importar</button></div>
   <button id="cloud" title="Backup no Google Drive">☁ Nuvem (Google Drive)</button>
+  <section id="storage" aria-label="Uso do armazenamento local" title="Estimativa do espaço ocupado no armazenamento deste navegador">
+    <div class="storage-head"><span>Armazenamento</span><span id="storage-percent">Calculando…</span></div>
+    <div class="storage-track" role="progressbar" aria-label="Armazenamento local utilizado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
+    <div class="storage-details"><strong id="storage-used">—</strong><span id="storage-limit">de ~5 MiB</span></div>
+    <div id="storage-note">Estimativa do armazenamento deste navegador.</div>
+    <div id="storage-warning" role="status" aria-live="polite" hidden></div>
+  </section>
 </aside>
 <main>
   <div class="empty" id="empty" hidden>Nenhuma nota. Crie uma à esquerda. <button id="hb2">☰ Abrir barra</button></div>

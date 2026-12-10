@@ -36,12 +36,64 @@ S.items.forEach((i) => {
   i.t = "note";
   i.h = i.h || "";
 });
+/* Estima o uso do localStorage da origem atual (não apenas das notas). */
+const STORAGE_LIMIT = 5 * 1024 * 1024; // referência aproximada: 5 MiB
+function updateStorageMeter(unsaved = false) {
+  if (!$("#storage")) return;
+  let bytes = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      const value = localStorage.getItem(key) || "";
+      // Estimativa: duas unidades de byte por caractere UTF-16.
+      bytes += (key.length + value.length) * 2;
+    }
+  } catch (e) {
+    $("#storage-used").textContent = "Indisponível";
+    $("#storage-percent").textContent = "—";
+    $("#storage-note").textContent = "Não foi possível consultar o armazenamento.";
+    return;
+  }
+  const percent = Math.round((bytes / STORAGE_LIMIT) * 100);
+  const shownPercent = Math.min(percent, 100);
+  const formatMiB = (n) => (n / (1024 * 1024)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $("#storage-used").textContent = formatMiB(bytes) + " MiB";
+  $("#storage-limit").textContent = "de ~5 MiB";
+  $("#storage-percent").textContent = percent + "%";
+  $("#storage-fill").style.width = shownPercent + "%";
+  $("#storage-fill").className = percent >= 95 ? "critical" : percent >= 85 ? "danger" : percent >= 70 ? "warning" : "";
+  $(".storage-track").setAttribute("aria-valuenow", String(shownPercent));
+  const note = $("#storage-note"), warning = $("#storage-warning");
+  if (unsaved) {
+    note.textContent = "Atenção: a última alteração não foi salva.";
+    warning.hidden = false;
+    warning.textContent = "Libere espaço ou faça uma cópia de segurança antes de continuar.";
+  } else if (percent >= 95) {
+    note.textContent = "Armazenamento muito próximo da referência estimada.";
+    warning.hidden = false;
+    warning.textContent = "Faça um backup e evite adicionar conteúdo até liberar espaço.";
+  } else if (percent >= 85) {
+    note.textContent = "O armazenamento está ficando cheio.";
+    warning.hidden = false;
+    warning.textContent = "Recomendamos fazer um backup.";
+  } else if (percent >= 70) {
+    note.textContent = "Atenção: o uso do armazenamento está elevado.";
+    warning.hidden = false;
+    warning.textContent = "Considere fazer um backup preventivo.";
+  } else {
+    note.textContent = "Estimativa do armazenamento deste navegador.";
+    warning.hidden = true;
+    warning.textContent = "";
+  }
+}
 const save = () => {
     try {
       localStorage.setItem("notas", JSON.stringify(S));
       $("#st").textContent = "";
+      updateStorageMeter(false);
     } catch (e) {
       $("#st").textContent = "Armazenamento cheio";
+      updateStorageMeter(true);
     }
   },
   sv = () => {
@@ -225,6 +277,7 @@ const tgSide = () => {
         document.body.classList.contains("col") ? "1" : "",
       );
     } catch (e) {}
+    updateStorageMeter(false);
   }
 };
 $("#hb").onclick = $("#sc").onclick = $("#hb2").onclick = tgSide;
@@ -837,6 +890,7 @@ const TH = [
         ? localStorage.removeItem("tema")
         : localStorage.setItem("tema", t);
     } catch (e) {}
+    updateStorageMeter(false);
     icon();
   };
 try {
@@ -1677,6 +1731,7 @@ const lsg = (k) => {
     try {
       v ? localStorage.setItem(k, v) : localStorage.removeItem(k);
     } catch (e) {}
+    updateStorageMeter(false);
   },
   cmsg = (m) => ($("#cmsg").textContent = m),
   cst = () => {
@@ -1873,3 +1928,5 @@ $("#ex").addEventListener("click", () => {
 if (lsg("g_on")) gLoad().catch(() => {});
 render();
 load();
+updateStorageMeter(false);
+window.addEventListener("storage", () => updateStorageMeter(false));

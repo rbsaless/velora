@@ -36,6 +36,47 @@ S.items.forEach((i) => {
   i.t = "note";
   i.h = i.h || "";
 });
+/* Migração única: antes, cada bloco de subpágina criava uma linha vazia extra. */
+if (!S.mig1) {
+  S.items.forEach((i) => {
+    if (!i.h || i.h.indexOf("data-pg") < 0) return;
+    const t = document.createElement("div");
+    t.innerHTML = i.h;
+    t.querySelectorAll(".pg").forEach((g) => {
+      const n = g.nextElementSibling;
+      if (n && n.tagName == "P" && !n.textContent.trim() && !n.querySelector("img") && n.nextElementSibling)
+        n.remove();
+    });
+    i.h = t.innerHTML;
+  });
+  S.mig1 = 1;
+}
+/* Lixeira: item apagado no editor fica com del=timestamp (some da tela, mas pode voltar com Ctrl+Z / colar). */
+const hid = (x) => {
+  while (x) {
+    if (x.del) return true;
+    x = get(x.p);
+  }
+  return false;
+};
+{
+  const lim = Date.now() - 30 * 864e5; /* 30 dias */
+  const old = new Set(S.items.filter((x) => x.del && x.del < lim).map((x) => x.id));
+  let c = old.size > 0;
+  while (c) {
+    c = false;
+    S.items.forEach((x) => {
+      if (!old.has(x.id) && old.has(x.p)) (old.add(x.id), (c = true));
+    });
+  }
+  if (old.size) S.items = S.items.filter((x) => !old.has(x.id));
+}
+/* Garante uma linha editável no fim do editor (para o cursor poder ir depois de um bloco fixo). */
+function ensureTail(box) {
+  const l = box.lastElementChild;
+  if (l && (l.getAttribute("contenteditable") == "false" || l.matches(".pg,.cb,table,hr,.callout,.tg")))
+    box.insertAdjacentHTML("beforeend", "<p><br></p>");
+}
 /* Estima o uso do localStorage da origem atual (não apenas das notas). */
 const STORAGE_LIMIT = 5 * 1024 * 1024; // referência aproximada: 5 MiB
 function updateStorageMeter(unsaved = false) {
@@ -112,12 +153,12 @@ const save = () => {
 /* ---------- sidebar ---------- */
 function row(i, d) {
   const f = i.t == "folder",
-    k = S.items.some((x) => x.p == i.id);
+    k = S.items.some((x) => x.p == i.id && !x.del);
   return `<div class="row${i.id == S.cur ? " on" : ""}" data-id="${i.id}" draggable="true" style="padding-left:${6 + d * 14}px"><span style="width:12px;text-align:center;color:var(--m)"${k ? ' data-a="tg"' : ""}>${k ? (i.o ? "▾" : "▸") : ""}</span><span>${esc(i.ic || "📄")}</span><span class="nm">${esc(i.n)}</span><span class="acts">${f ? '<b data-a="nn" title="Nova nota aqui">＋</b><b data-a="nf" title="Subpasta">📁</b>' : '<b data-a="np" title="Nova subpágina">＋</b>'}<b data-a="rn" title="Renomear">✎</b><b data-a="del" title="Excluir">🗑</b></span></div>`;
 }
 function kids(p, d) {
   return S.items
-    .filter((i) => i.p == p)
+    .filter((i) => i.p == p && !i.del)
     .map((i) => row(i, d) + (i.o ? kids(i.id, d + 1) : ""))
     .join("");
 }
@@ -135,12 +176,13 @@ function render() {
         .filter(
           (i) =>
             i.t == "note" &&
+            !hid(i) &&
             (i.n.toLowerCase().includes(q) || tx(i.h).includes(q)),
         )
         .map((i) => row(i, 0))
         .join("") || '<div class="h">Nada encontrado</div>';
   else {
-    const fv = S.items.filter((i) => i.f);
+    const fv = S.items.filter((i) => i.f && !hid(i));
     h =
       (fv.length
         ? '<div class="h">⭐ Favoritos</div>' +
@@ -200,7 +242,7 @@ function ren(id) {
     }
   };
 }
-function del(id) {
+function purge(id) {
   const k = new Set([id]);
   let c = 1;
   while (c) {
@@ -213,8 +255,12 @@ function del(id) {
     });
   }
   S.items = S.items.filter((i) => !k.has(i.id));
+  return k;
+}
+function del(id) {
+  const k = purge(id);
   if (k.has(S.cur))
-    S.cur = (S.items.find((i) => i.t == "note") || {}).id || null;
+    S.cur = (S.items.find((i) => i.t == "note" && !hid(i)) || {}).id || null;
   save();
   render();
   load();
@@ -305,15 +351,18 @@ function load() {
   ed.innerHTML = i.h;
   ed.querySelectorAll(".pg").forEach((g) => {
     const c = get(g.dataset.pg);
-    if (!c || c.p != i.id) g.remove();
+    if (!c || c.p != i.id || c.del) g.remove();
     else {
       g.childNodes[0].textContent = (c.ic || "📄") + " ";
       g.lastElementChild.textContent = c.n;
     }
   });
   S.items
-    .filter((x) => x.p == i.id && !ed.querySelector(`.pg[data-pg="${x.id}"]`))
+    .filter(
+      (x) => x.p == i.id && !x.del && !ed.querySelector(`.pg[data-pg="${x.id}"]`),
+    )
     .forEach((c) => ed.insertAdjacentHTML("beforeend", pgb(c)));
+  ensureTail(ed);
   i.h = ed.innerHTML;
   ed.querySelectorAll(".cb").forEach((b) => {
     const s = b.querySelector(".cl"),
@@ -367,7 +416,7 @@ $("#mv").onclick = (e) => {
     f = [
       ["root", "📁 Raiz"],
       ...S.items
-        .filter((x) => !isDesc(x, i.id))
+        .filter((x) => !isDesc(x, i.id) && !hid(x))
         .map((x) => [x.id, (x.t == "folder" ? "📁 " : "📄 ") + path(x.id)]),
     ];
   pop(
@@ -660,7 +709,25 @@ function inp() {
         setCaret(p);
       }
     });
+    ensureTail(ed);
     i.h = ed.innerHTML;
+    /* Bloco sumiu do editor -> subpágina vai para a lixeira. Bloco voltou (Ctrl+Z, Ctrl+Y, colar) -> restaura. */
+    let ch = false;
+    S.items.forEach((x) => {
+      const has = ed.querySelector(`.pg[data-pg="${x.id}"]`);
+      if (x.p == i.id && !x.del && !has) {
+        x.del = Date.now();
+        ch = true;
+      } else if (x.del && has && !isDesc(i, x.id)) {
+        delete x.del;
+        x.p = i.id; /* colado em outra nota: passa a pertencer a ela */
+        ch = true;
+      }
+    });
+    if (ch) {
+      save();
+      render();
+    }
     sv();
   }
   slash();
@@ -1319,7 +1386,7 @@ $("#jf").onchange = (e) => {
 };
 /* ---------- subpáginas ---------- */
 const pgb = (c) =>
-    `<div class="pg" contenteditable="false" data-pg="${c.id}">${esc(c.ic || "📄")} <span>${esc(c.n)}</span></div><p><br></p>`,
+    `<div class="pg" contenteditable="false" data-pg="${c.id}">${esc(c.ic || "📄")} <span>${esc(c.n)}</span></div>`,
   newSub = (pid) => {
     const par = get(pid),
       c = { id: uid(), t: "note", n: "Sem título", p: pid, h: "", o: 1 };

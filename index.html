@@ -24,19 +24,40 @@
       <button id="wd" title="Largura da página: centralizada ou total">⇔ Largura</button><button id="fav">☆</button><button id="md">⬇ .md</button><button id="mv">Mover</button><button id="dl">🗑</button></div>
     <div id="bc"></div>
     <div id="tb">
-      <button data-a="h1">H1</button><button data-a="h2">H2</button><button data-a="h3">H3</button><i></i>
-      <button data-a="b"><b>B</b></button><button data-a="i"><i>I</i></button><button data-a="u"><u>U</u></button><button data-a="s"><s>S</s></button><button data-a="code">&lt;/&gt;</button><i></i>
-      <button data-a="fc"><u style="text-decoration-color:#f55">A</u></button><button data-a="bg" style="background:rgba(255,212,59,.38)">A</button><i></i>
-      <button data-a="ul">• Lista</button><button data-a="ol">1. Lista</button><button data-a="todo">☑ Tarefa</button><button data-a="quote">❝</button><button data-a="call">💡</button><button data-a="pre">{ }</button><button data-a="hr">—</button><button data-a="link">🔗</button><button data-a="img">🖼</button><button data-a="tab" title="Tabela">▦</button><button data-a="col2" title="Colunas">▥</button><button data-a="tog" title="Bloco recolhível">▸</button><button data-a="pg" title="Nova subpágina">📄＋</button><i></i>
-      <button data-a="undo">↶</button><button data-a="redo">↷</button><button data-a="clr">Tx</button><i></i>
-      <button data-a="l">⇤</button><button data-a="c">↔</button><button data-a="r">⇥</button><i></i>
-      <select id="ff"><option value="">Fonte</option><option value="Inter,system-ui,sans-serif">Padrão</option><option value="Georgia,serif">Serif</option><option value="ui-monospace,Consolas,monospace">Mono</option><option value="cursive">Cursiva</option></select>
-      <select id="fs"><option value="">Tamanho</option><option value="2">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="6">Enorme</option></select>
+      <div class="tb-main">
+        <button data-a="h1" title="Título 1">H1</button>
+        <button data-a="h2" title="Título 2">H2</button>
+        <button data-a="h3" title="Título 3">H3</button>
+        <i></i>
+        <button data-a="b" title="Negrito"><b>B</b></button>
+        <button data-a="i" title="Itálico"><i>I</i></button>
+        <button data-a="u" title="Sublinhado"><u>U</u></button>
+        <button data-a="s" title="Tachado"><s>S</s></button>
+        <button data-a="code" title="Código inline">&lt;/&gt;</button>
+        <i></i>
+        <button data-a="fc" title="Cor do texto"><u style="text-decoration-color:#f55">A</u></button>
+        <button data-a="bg" title="Cor de destaque" style="background:rgba(255,212,59,.38)">A</button>
+        <button data-a="link" title="Link">🔗</button>
+        <button id="tb-more-btn" type="button" title="Mais opções">•••</button>
+      </div>
+      <div id="tb-more" hidden>
+        <button data-a="ul">• Lista</button><button data-a="ol">1. Lista</button><button data-a="todo">☑ Tarefa</button><button data-a="quote">❝</button><button data-a="call">💡</button><button data-a="pre">{ }</button><button data-a="hr">—</button><button data-a="img">🖼</button><button data-a="tab" title="Tabela">▦</button><button data-a="col2" title="Colunas">▥</button><button data-a="tog" title="Bloco recolhível">▸</button><button data-a="pg" title="Nova subpágina">📄＋</button><i></i>
+        <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button><button data-a="clr" title="Limpar formatação">Tx</button><i></i>
+        <button data-a="l" title="Alinhar à esquerda">⇤</button><button data-a="c" title="Centralizar">↔</button><button data-a="r" title="Alinhar à direita">⇥</button><i></i>
+        <select id="ff"><option value="">Fonte</option><option value="Inter,system-ui,sans-serif">Padrão</option><option value="Georgia,serif">Serif</option><option value="ui-monospace,Consolas,monospace">Mono</option><option value="cursive">Cursiva</option></select>
+        <select id="fs"><option value="">Tamanho</option><option value="2">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="6">Enorme</option></select>
+      </div>
     </div>
     <div id="ed" contenteditable="true" spellcheck="true"></div>
   </div>
 </main>
-<div id="pop" hidden></div><div id="sl" hidden></div><div id="dh" hidden draggable="true" title="Arraste para mover, clique para opções">⋮⋮</div><div id="tt" hidden><button data-t="ar">+ linha</button><button data-t="ac">+ coluna</button><button data-t="dr">− linha</button><button data-t="dc">− coluna</button><button data-t="dt">🗑 tabela</button></div>
+<div id="pop" hidden></div>
+<div id="sl" hidden></div>
+<div id="gutter" hidden>
+  <button id="b-add" type="button" title="Inserir bloco abaixo">＋</button>
+  <div id="dh" draggable="true" title="Arraste para mover, clique para opções">⋮⋮</div>
+</div>
+<div id="tt" hidden><button data-t="ar">+ linha</button><button data-t="ac">+ coluna</button><button data-t="dr">− linha</button><button data-t="dc">− coluna</button><button data-t="dt">🗑 tabela</button></div>
 <input type="file" id="file" accept="image/*" hidden><input type="file" id="jf" accept=".json,application/json" hidden>
 <div id="ov2" hidden><div><b id="ovt"></b><p id="ovp" style="margin:0;color:var(--m)"></p><div id="ovb" style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap"></div></div></div><div id="ov3" hidden><div>
  <b style="font-size:20px">☁ Nuvem (Google Drive)</b>

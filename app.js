@@ -16,7 +16,7 @@ try {
   S = JSON.parse(localStorage.getItem("notas") || "null");
 } catch (e) {}
 const TODO =
-  '<div class="todo"><input type="checkbox" contenteditable="false"><span>Tarefa</span></div>';
+  '<div class="todo"><input type="checkbox" contenteditable="false"><span>\u200b</span></div>';
 if (!S || !S.items)
   S = {
     cur: "a",
@@ -27,7 +27,7 @@ if (!S || !S.items)
         n: "Bem-vindo 👋",
         p: null,
         h:
-          "<h1>Bem-vindo</h1><p>Digite <b>/</b> para inserir blocos, ou use a barra acima.</p>" +
+          "<h1>Bem-vindo</h1><p>Digite <b>/</b> para inserir blocos, ou use a barra ao selecionar texto.</p>" +
           TODO,
       },
     ],
@@ -35,6 +35,7 @@ if (!S || !S.items)
 S.items.forEach((i) => {
   i.t = "note";
   i.h = i.h || "";
+  delete i.u;
 });
 /* Migração única: antes, cada bloco de subpágina criava uma linha vazia extra. */
 if (!S.mig1) {
@@ -86,7 +87,6 @@ function updateStorageMeter(unsaved = false) {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       const value = localStorage.getItem(key) || "";
-      // Estimativa: duas unidades de byte por caractere UTF-16.
       bytes += (key.length + value.length) * 2;
     }
   } catch (e) {
@@ -149,12 +149,59 @@ const save = () => {
       q = get(q.p);
     }
     return a.join(" / ");
+  },
+  parentPath = (id) => {
+    const cur = get(id);
+    return cur && cur.p ? path(cur.p) : "Raiz";
   };
+
+/* ---------- Histórico de URL (Correção 6) ---------- */
+function syncUrl(id, replace = false) {
+  if (!id) return;
+  const targetHash = "#note=" + encodeURIComponent(id);
+  if (location.hash === targetHash) return;
+  try {
+    if (replace) history.replaceState({ noteId: id }, "", targetHash);
+    else history.pushState({ noteId: id }, "", targetHash);
+  } catch (e) {
+    location.hash = targetHash;
+  }
+}
+
+function readUrlNoteId() {
+  const m = location.hash.match(/^#note=(.+)$/);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch (e) {
+    return m[1];
+  }
+}
+
+function openNote(id, opts = {}) {
+  const { selectTitle = false, fromHistory = false, replaceHistory = false } = opts;
+  const item = get(id);
+  if (!item || hid(item)) return;
+  S.cur = id;
+  save();
+  if (!fromHistory) syncUrl(id, replaceHistory);
+  render();
+  load();
+  if (selectTitle) $("#ti").select();
+}
+
+window.addEventListener("popstate", () => {
+  const id = readUrlNoteId();
+  if (id && get(id) && !hid(get(id)) && id !== S.cur) {
+    openNote(id, { fromHistory: true });
+  }
+});
+
 /* ---------- sidebar ---------- */
 function row(i, d) {
   const f = i.t == "folder",
     k = S.items.some((x) => x.p == i.id && !x.del);
-  return `<div class="row${i.id == S.cur ? " on" : ""}" data-id="${i.id}" draggable="true" style="padding-left:${6 + d * 14}px"><span style="width:12px;text-align:center;color:var(--m)"${k ? ' data-a="tg"' : ""}>${k ? (i.o ? "▾" : "▸") : ""}</span><span>${esc(i.ic || "📄")}</span><span class="nm">${esc(i.n)}</span><span class="acts">${f ? '<b data-a="nn" title="Nova nota aqui">＋</b><b data-a="nf" title="Subpasta">📁</b>' : '<b data-a="np" title="Nova subpágina">＋</b>'}<b data-a="rn" title="Renomear">✎</b><b data-a="del" title="Excluir">🗑</b></span></div>`;
+  return `<div class="row${i.id == S.cur ? " on" : ""}" data-id="${i.id}" draggable="true" style="padding-left:${6 + d * 14}px"><span style="width:12px;flex:none;text-align:center;color:var(--m)"${k ? ' data-a="tg"' : ""}>${k ? (i.o ? "▾" : "▸") : ""}</span><span style="flex:none">${esc(i.ic || "📄")}</span><span class="nm" title="${esc(i.n)}">${esc(i.n)}</span><span class="acts">${f ? '<b data-a="nn" title="Nova nota aqui">＋</b><b data-a="nf" title="Subpasta">📁</b>' : '<b data-a="np" title="Nova subpágina">＋</b>'}<b data-a="rn" title="Renomear">✎</b><b data-a="del" title="Excluir">🗑</b></span></div>`;
 }
 function kids(p, d) {
   return S.items
@@ -162,26 +209,49 @@ function kids(p, d) {
     .map((i) => row(i, d) + (i.o ? kids(i.id, d + 1) : ""))
     .join("");
 }
+
+function makeSnippet(plainText, rawQuery) {
+  if (!plainText) return "";
+  const lower = plainText.toLowerCase();
+  const idx = lower.indexOf(rawQuery);
+  if (idx < 0) return esc(plainText.slice(0, 95)) + (plainText.length > 95 ? "…" : "");
+  const start = Math.max(0, idx - 32);
+  const end = Math.min(plainText.length, idx + rawQuery.length + 58);
+  const before = (start > 0 ? "…" : "") + esc(plainText.slice(start, idx));
+  const match = "<mark>" + esc(plainText.slice(idx, idx + rawQuery.length)) + "</mark>";
+  const after = esc(plainText.slice(idx + rawQuery.length, end)) + (end < plainText.length ? "…" : "");
+  return before + match + after;
+}
+
 function render() {
   const q = $("#q").value.toLowerCase().trim(),
     tx = (h) => {
       const d = document.createElement("div");
       d.innerHTML = h;
-      return d.textContent.toLowerCase();
+      return (d.textContent || "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
     };
   let h;
-  if (q)
+  if (q) {
+    const matches = S.items.filter((i) => {
+      if (i.t != "note" || hid(i)) return false;
+      const titleHit = i.n.toLowerCase().includes(q);
+      const bodyText = tx(i.h);
+      return titleHit || bodyText.toLowerCase().includes(q);
+    });
     h =
-      S.items
-        .filter(
-          (i) =>
-            i.t == "note" &&
-            !hid(i) &&
-            (i.n.toLowerCase().includes(q) || tx(i.h).includes(q)),
-        )
-        .map((i) => row(i, 0))
+      matches
+        .map((i) => {
+          const bodyText = tx(i.h);
+          const snippet = makeSnippet(bodyText, q);
+          const pStr = parentPath(i.id);
+          return `<div class="srow${i.id == S.cur ? " on" : ""}" data-id="${i.id}">
+            <div class="srow-top"><span>${esc(i.ic || "📄")}</span><span class="nm">${esc(i.n)}</span></div>
+            <div class="srow-path">${esc(pStr)}</div>
+            ${snippet ? `<div class="srow-snip">${snippet}</div>` : ""}
+          </div>`;
+        })
         .join("") || '<div class="h">Nada encontrado</div>';
-  else {
+  } else {
     const fv = S.items.filter((i) => i.f && !hid(i));
     h =
       (fv.length
@@ -205,11 +275,7 @@ function mk(t, p) {
   S.items.push(i);
   if (p) get(p).o = 1;
   if (t == "note") {
-    S.cur = i.id;
-    save();
-    render();
-    load();
-    $("#ti").select();
+    openNote(i.id, { selectTitle: true });
   } else {
     save();
     render();
@@ -222,22 +288,23 @@ function ren(id) {
   const el = document.querySelector(`.row[data-id="${id}"] .nm`);
   if (!el) return;
   el.innerHTML = `<input value="${esc(i.n)}">`;
-  const inp = el.firstChild;
-  inp.focus();
-  inp.select();
+  const inpEl = el.firstChild;
+  inpEl.focus();
+  inpEl.select();
   const ok = () => {
-    inp.onblur = null;
-    i.n = inp.value.trim() || i.n;
+    inpEl.onblur = null;
+    i.n = inpEl.value.trim() || i.n;
     save();
     render();
     head();
   };
-  inp.onblur = ok;
-  inp.onclick = (e) => e.stopPropagation();
-  inp.onkeydown = (e) => {
+  inpEl.onblur = ok;
+  inpEl.onclick = (e) => e.stopPropagation();
+  inpEl.onkeydown = (e) => {
     if (e.key == "Enter") ok();
     if (e.key == "Escape") {
-      inp.onblur = null;
+      e.stopPropagation();
+      inpEl.onblur = null;
       render();
     }
   };
@@ -259,8 +326,11 @@ function purge(id) {
 }
 function del(id) {
   const k = purge(id);
-  if (k.has(S.cur))
-    S.cur = (S.items.find((i) => i.t == "note" && !hid(i)) || {}).id || null;
+  if (k.has(S.cur)) {
+    const next = S.items.find((i) => i.t == "note" && !hid(i));
+    S.cur = next ? next.id : null;
+    if (S.cur) syncUrl(S.cur, true);
+  }
   save();
   render();
   load();
@@ -282,7 +352,7 @@ const cf = (b, fn) => {
 };
 $("#tr").onclick = (e) => {
   const a = e.target.closest("[data-a]"),
-    r = e.target.closest(".row");
+    r = e.target.closest(".row, .srow");
   if (!r) return;
   const id = r.dataset.id,
     i = get(id),
@@ -304,10 +374,7 @@ $("#tr").onclick = (e) => {
     save();
     render();
   } else {
-    S.cur = id;
-    save();
-    render();
-    load();
+    openNote(id);
     $("#side").classList.remove("open");
   }
 };
@@ -342,7 +409,7 @@ try {
 } catch (e) {}
 /* ---------- note header ---------- */
 function load() {
-  $("#dh").hidden = true;
+  if ($("#gutter")) $("#gutter").hidden = true;
   const i = get(S.cur);
   $("#main").hidden = !i;
   $("#empty").hidden = !!i;
@@ -403,6 +470,40 @@ $("#ti").oninput = (e) => {
   sv();
   render();
 };
+/* Enter no título da página desce para o corpo (Correção 4) */
+$("#ti").onkeydown = (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    ed.focus();
+    let first = ed.firstElementChild;
+    if (!first) {
+      first = document.createElement("p");
+      first.innerHTML = "<br>";
+      ed.appendChild(first);
+      inp();
+    }
+    const r = document.createRange();
+    const s = getSelection();
+    if (first.matches(".todo")) {
+      const sp = first.querySelector("span") || first;
+      r.selectNodeContents(sp);
+      r.collapse(false);
+    } else if (first.getAttribute("contenteditable") === "false" || first.matches(".pg,.cb,table,hr,.callout,.tg")) {
+      const p = document.createElement("p");
+      p.innerHTML = "<br>";
+      first.before(p);
+      r.setStart(p, 0);
+      r.collapse(true);
+      inp();
+    } else {
+      r.selectNodeContents(first);
+      r.collapse(false);
+    }
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+  }
+};
 $("#fav").onclick = () => {
   const i = get(S.cur);
   i.f = !i.f;
@@ -439,8 +540,8 @@ function pop(b, h, f) {
   p.innerHTML = h;
   p.hidden = false;
   const r = b.getBoundingClientRect();
-  p.style.left = Math.max(4, Math.min(r.left, innerWidth - 250)) + "px";
-  p.style.top = r.bottom + 6 + "px";
+  p.style.left = Math.max(4, Math.min(r.left, innerWidth - 260)) + "px";
+  p.style.top = Math.min(r.bottom + 6, innerHeight - 240) + "px";
   p.onclick = (e) => {
     const t = e.target.closest("[data-c]");
     if (t) {
@@ -459,6 +560,10 @@ function pop(b, h, f) {
 }
 document.addEventListener("mousedown", (e) => {
   if (!e.target.closest("#pop")) $("#pop").hidden = true;
+  if (!e.target.closest("#sl")) {
+    sm = null;
+    $("#sl").hidden = true;
+  }
 });
 const COLF = [
     "#e5484d",
@@ -563,6 +668,12 @@ const blk = (t) =>
 $("#tb").onmousedown = (e) => {
   if (e.target.closest("button")) e.preventDefault();
 };
+$("#tb-more-btn").onclick = (e) => {
+  e.stopPropagation();
+  const m = $("#tb-more");
+  m.hidden = !m.hidden;
+  bubble();
+};
 const caretA = () => {
   let r = sr && sr.getBoundingClientRect();
   if (!r || (!r.top && !r.bottom)) {
@@ -596,10 +707,13 @@ A.link = (b) =>
     },
   );
 $("#tb").onclick = (e) => {
-  const b = e.target.closest("button");
-  if (b) A[b.dataset.a](b);
+  const b = e.target.closest("button[data-a]");
+  if (b) {
+    A[b.dataset.a](b);
+    $("#tb-more").hidden = true;
+  }
 };
-/* a barra de formatação só aparece flutuando quando há texto selecionado */
+/* Barra de seleção enxuta posicionada sem cobrir as linhas acima da seleção (Correção 5) */
 function bubble() {
   const s = getSelection(),
     t = $("#tb"),
@@ -612,25 +726,37 @@ function bubble() {
     !ed.contains(el) ||
     el.closest(".cb")
   ) {
-    if (!t.contains(document.activeElement)) t.classList.remove("on");
+    if (!t.contains(document.activeElement)) {
+      t.classList.remove("on");
+      $("#tb-more").hidden = true;
+    }
     return;
   }
   const r = s.getRangeAt(0).getBoundingClientRect();
   if (!r.width && !r.height) return;
   t.classList.add("on");
   const w = t.offsetWidth;
+  const h = t.offsetHeight;
   t.style.left =
     Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) +
     "px";
-  t.style.top = Math.max(8, r.top - t.offsetHeight - 8) + "px";
+  const aboveTop = r.top - h - 10;
+  const belowTop = r.bottom + 10;
+  if (aboveTop >= 8) {
+    t.style.top = aboveTop + "px";
+  } else {
+    t.style.top = Math.min(belowTop, innerHeight - h - 8) + "px";
+  }
 }
 $("#ff").onchange = (e) => {
   if (e.target.value) ex("fontName", e.target.value);
   e.target.value = "";
+  $("#tb-more").hidden = true;
 };
 $("#fs").onchange = (e) => {
   if (e.target.value) ex("fontSize", e.target.value);
   e.target.value = "";
+  $("#tb-more").hidden = true;
 };
 /* images (reduzidas para caber no armazenamento) */
 function addImg(f) {
@@ -711,7 +837,6 @@ function inp() {
     });
     ensureTail(ed);
     i.h = ed.innerHTML;
-    /* Bloco sumiu do editor -> subpágina vai para a lixeira. Bloco voltou (Ctrl+Z, Ctrl+Y, colar) -> restaura. */
     let ch = false;
     S.items.forEach((x) => {
       const has = ed.querySelector(`.pg[data-pg="${x.id}"]`);
@@ -720,7 +845,7 @@ function inp() {
         ch = true;
       } else if (x.del && has && !isDesc(i, x.id)) {
         delete x.del;
-        x.p = i.id; /* colado em outra nota: passa a pertencer a ela */
+        x.p = i.id;
         ch = true;
       }
     });
@@ -737,49 +862,103 @@ ed.oninput = (e) => {
   inp();
   hlSoon();
 };
-/* ---------- menu "/" ---------- */
+
+/* ---------- helpers de bloco independente (Correção 1) ---------- */
+function cleanClone(frag) {
+  const d = document.createElement("div");
+  d.appendChild(frag);
+  d.querySelectorAll("span[style]").forEach((sp) => {
+    sp.style.fontSize = "";
+    sp.style.fontWeight = "";
+    if (!sp.getAttribute("style")) sp.replaceWith(...sp.childNodes);
+  });
+  return d.innerHTML;
+}
+
+function splitBlockOnEnter(blk, s) {
+  const rAfter = document.createRange();
+  rAfter.setStart(s.anchorNode, s.anchorOffset);
+  rAfter.setEnd(blk, blk.childNodes.length);
+  const tailHtml = cleanClone(rAfter.extractContents()).trim();
+
+  if (!blk.textContent.trim() && !blk.querySelector("img,br")) {
+    blk.innerHTML = "<br>";
+  }
+
+  const np = document.createElement("p");
+  np.innerHTML = tailHtml || "<br>";
+  blk.after(np);
+
+  const nr = document.createRange();
+  nr.setStart(np, 0);
+  nr.collapse(true);
+  s.removeAllRanges();
+  s.addRange(nr);
+  sr = nr.cloneRange();
+  inp();
+}
+
+/* ---------- menu "/" previsível (Correção 2) ---------- */
 const nf = (s) =>
     s
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase(),
   SL = [
-    ["h1", "Título 1", "h1 titulo heading grande"],
-    ["h2", "Título 2", "h2 titulo heading"],
-    ["h3", "Título 3", "h3 titulo heading pequeno"],
-    ["ul", "Lista com marcadores", "lista bullet"],
-    ["ol", "Lista numerada", "lista 1."],
-    ["todo", "Tarefa", "checkbox todo"],
-    ["quote", "Citação", "citacao quote"],
-    ["call", "Destaque 💡", "callout aviso"],
-    ["pre", "Bloco de código", "codigo code"],
-    ["hr", "Divisor", "linha separador"],
-    ["img", "Imagem", "foto figura"],
-    ["tab", "Tabela", "table"],
-    ["col2", "2 colunas", "colunas"],
-    ["col3", "3 colunas", "colunas"],
-    ["tog", "Bloco recolhível (toggle)", "toggle"],
-    ["pg", "Página (subpágina)", "pagina sub"],
-    ["b", "Negrito", "bold"],
-    ["i", "Itálico", "italic"],
-    ["u", "Sublinhado", "underline"],
-    ["s", "Tachado", "strike"],
-    ["code", "Código inline", "codigo code"],
-    ["fc", "Cor do texto", "cor color"],
-    ["bg", "Cor de fundo (marca-texto)", "destaque highlight cor"],
-    ["link", "Link", "url"],
-    ["clr", "Limpar formatação", "clear"],
-  ];
+    ["h1", "Título 1", "h1 titulo heading grande", "H1", "Cabeçalho principal de seção", "Blocos"],
+    ["h2", "Título 2", "h2 titulo heading", "H2", "Subtítulo médio de seção", "Blocos"],
+    ["h3", "Título 3", "h3 titulo heading pequeno", "H3", "Subtítulo menor", "Blocos"],
+    ["ul", "Lista com marcadores", "lista bullet", "•", "Lista simples com pontos", "Blocos"],
+    ["ol", "Lista numerada", "lista 1.", "1.", "Lista ordenada por números", "Blocos"],
+    ["todo", "Tarefa", "checkbox todo checklist", "☑", "Item de checklist marcável", "Blocos"],
+    ["quote", "Citação", "citacao quote", "❝", "Destaque para citação ou trecho", "Blocos"],
+    ["call", "Destaque", "callout aviso nota", "💡", "Caixa colorida de observação", "Blocos"],
+    ["pre", "Bloco de código", "codigo code", "{ }", "Trecho de código com sintaxe", "Blocos"],
+    ["hr", "Divisor", "linha separador", "—", "Linha horizontal divisória", "Blocos"],
+    ["img", "Imagem", "foto figura", "🖼", "Enviar imagem do dispositivo", "Blocos"],
+    ["tab", "Tabela", "table", "▦", "Grade editável de linhas e colunas", "Blocos"],
+    ["col2", "2 colunas", "colunas", "▥", "Dividir conteúdo lado a lado", "Blocos"],
+    ["col3", "3 colunas", "colunas", "Ⅲ", "Dividir conteúdo em 3 colunas", "Blocos"],
+    ["tog", "Bloco recolhível", "toggle", "▸", "Seção expansível com conteúdo", "Blocos"],
+    ["pg", "Subpágina", "pagina sub", "📄", "Criar página aninhada dentro desta", "Blocos"],
+    ["b", "Negrito", "bold", "B", "Deixar texto selecionado em negrito", "Formatação"],
+    ["i", "Itálico", "italic", "I", "Inclinar texto em itálico", "Formatação"],
+    ["u", "Sublinhado", "underline", "U", "Sublinhar trecho de texto", "Formatação"],
+    ["s", "Tachado", "strike", "S", "Riscar texto ao meio", "Formatação"],
+    ["code", "Código inline", "codigo code", "</>", "Destacar comando ou variável", "Formatação"],
+    ["fc", "Cor do texto", "cor color", "A", "Alterar a cor da fonte", "Formatação"],
+    ["bg", "Cor de fundo", "destaque highlight cor", "🖍", "Aplicar marca-texto colorido", "Formatação"],
+    ["link", "Link", "url", "🔗", "Inserir endereço externo clicável", "Formatação"],
+    ["clr", "Limpar formatação", "clear", "Tx", "Remover estilos do texto", "Formatação"],
+  ],
+  BLOCK_CMDS = new Set([
+    "h1", "h2", "h3", "ul", "ol", "todo", "quote", "call",
+    "pre", "hr", "img", "tab", "col2", "col3", "tog", "pg",
+  ]);
+
 const drawSl = () => {
+  let lastGrp = null;
   $("#sl").innerHTML = sm.l
-    .map(
-      (x, k) =>
-        `<div class="${k == si ? "on" : ""}" data-k="${k}">${x[1]}</div>`,
-    )
+    .map((x, k) => {
+      const grp = x[5];
+      const header = grp !== lastGrp ? `<div class="sl-grp">${esc(grp)}</div>` : "";
+      lastGrp = grp;
+      return (
+        header +
+        `<div class="sl-it${k == si ? " on" : ""}" data-k="${k}">
+          <span class="sl-ic">${esc(x[3])}</span>
+          <div class="sl-tx">
+            <div class="sl-tt">${esc(x[1])}</div>
+            <div class="sl-ds">${esc(x[4])}</div>
+          </div>
+        </div>`
+      );
+    })
     .join("");
-  const o = $("#sl .on");
+  const o = $("#sl .sl-it.on");
   if (o) o.scrollIntoView({ block: "nearest" });
 };
+
 function slash() {
   const s = getSelection(),
     n = s.anchorNode,
@@ -788,35 +967,148 @@ function slash() {
       menu.hidden = true;
       sm = null;
     };
-  const m =
-    s.isCollapsed &&
-    n &&
-    n.nodeType == 3 &&
-    n.textContent.slice(0, s.anchorOffset).match(/(^|\s)\/(\S*)$/);
+  if (!s.isCollapsed || !n || !ed.contains(n)) return off();
+  const el = n.nodeType == 3 ? n.parentElement : n;
+  if (el && el.closest && el.closest(".cb pre")) return off();
+
+  if (n.nodeType != 3) return off();
+  const before = n.textContent.slice(0, s.anchorOffset);
+  const m = before.match(/\/([^\s/]*)$/);
   if (!m) return off();
-  const q = nf(m[2]),
-    l = SL.filter((x) => nf(x[1] + " " + x[2]).includes(q));
+
+  const q = nf(m[1]),
+    l = SL.filter((x) => nf(x[1] + " " + x[2] + " " + x[4]).includes(q));
   if (!l.length) return off();
-  sm = { n, o: s.anchorOffset, len: m[2].length + 1, l };
+  if (!sm || sm.q !== q) si = 0;
+  sm = { n, o: s.anchorOffset, len: m[1].length + 1, l, q };
   si = Math.min(si, l.length - 1);
   drawSl();
   const r = s.getRangeAt(0).getBoundingClientRect(),
     b = n.parentElement.getBoundingClientRect();
-  menu.style.left = Math.min(r.left || b.left, innerWidth - 230) + "px";
-  menu.style.top =
-    Math.min((r.bottom || b.bottom) + 6, innerHeight - 260) + "px";
+  const left = Math.max(8, Math.min(r.left || b.left, innerWidth - 300));
+  const estH = Math.min(340, l.length * 46 + 48);
+  const top =
+    (r.bottom || b.bottom) + 6 + estH <= innerHeight
+      ? (r.bottom || b.bottom) + 6
+      : Math.max(8, (r.top || b.top) - estH - 6);
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
   menu.hidden = false;
 }
+
+function insertBlockAtCursor(cmd, curBlk) {
+  const s = getSelection();
+  const hasContent =
+    curBlk &&
+    (curBlk.textContent.replace(/[\s\u200b]/g, "").length > 0 ||
+      curBlk.querySelector("img,input,table,hr"));
+
+  let target;
+  if (!curBlk || hasContent || curBlk.getAttribute("contenteditable") === "false" || curBlk.matches(".pg,.cb,table,hr,.callout,.tg,.todo")) {
+    target = document.createElement("p");
+    target.innerHTML = "<br>";
+    if (curBlk) curBlk.after(target);
+    else ed.appendChild(target);
+  } else {
+    target = curBlk;
+  }
+
+  const r = document.createRange();
+  r.setStart(target, 0);
+  r.collapse(true);
+  s.removeAllRanges();
+  s.addRange(r);
+  sr = r.cloneRange();
+
+  if (cmd == "h1" || cmd == "h2" || cmd == "h3" || cmd == "quote") {
+    const nb = document.createElement(cmd == "quote" ? "blockquote" : cmd);
+    nb.innerHTML = "<br>";
+    target.replaceWith(nb);
+    const nr = document.createRange();
+    nr.setStart(nb, 0);
+    nr.collapse(true);
+    s.removeAllRanges();
+    s.addRange(nr);
+    sr = nr.cloneRange();
+    inp();
+    return;
+  }
+
+  if (cmd == "todo") {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = TODO;
+    const td = wrap.firstElementChild;
+    target.replaceWith(td);
+    const sp = td.querySelector("span");
+    const nr = document.createRange();
+    nr.selectNodeContents(sp);
+    nr.collapse(false);
+    s.removeAllRanges();
+    s.addRange(nr);
+    sr = nr.cloneRange();
+    inp();
+    return;
+  }
+
+  if (cmd == "ul" || cmd == "ol") {
+    const list = document.createElement(cmd);
+    const li = document.createElement("li");
+    li.innerHTML = "<br>";
+    list.appendChild(li);
+    target.replaceWith(list);
+    const nr = document.createRange();
+    nr.setStart(li, 0);
+    nr.collapse(true);
+    s.removeAllRanges();
+    s.addRange(nr);
+    sr = nr.cloneRange();
+    inp();
+    return;
+  }
+
+  if (cmd == "hr") {
+    const hr = document.createElement("hr");
+    const nextP = document.createElement("p");
+    nextP.innerHTML = "<br>";
+    target.replaceWith(hr, nextP);
+    const nr = document.createRange();
+    nr.setStart(nextP, 0);
+    nr.collapse(true);
+    s.removeAllRanges();
+    s.addRange(nr);
+    sr = nr.cloneRange();
+    inp();
+    return;
+  }
+
+  A[cmd]();
+  if (target.isConnected && !target.textContent.replace(/[\s\u200b]/g, "") && !target.querySelector("img,br")) {
+    target.remove();
+  }
+  inp();
+}
+
 function pick(k) {
   const { n, o, len, l } = sm,
     r = document.createRange();
   r.setStart(n, o - len);
   r.setEnd(n, o);
   r.deleteContents();
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
   sr = r.cloneRange();
   sm = null;
   $("#sl").hidden = true;
+
   const f = l[k][0];
+  const curBlk = blockAt(r.startContainer);
+
+  if (BLOCK_CMDS.has(f)) {
+    insertBlockAtCursor(f, curBlk);
+    return;
+  }
+
   ["fc", "bg", "link"].includes(f) ? setTimeout(() => A[f](), 0) : A[f]();
 }
 $("#sl").onmousedown = (e) => {
@@ -824,6 +1116,45 @@ $("#sl").onmousedown = (e) => {
   const d = e.target.closest("[data-k]");
   if (d) pick(+d.dataset.k);
 };
+
+/* Clique na área vazia abaixo do conteúdo cria bloco novo no fim com cursor (Correção 4) */
+ed.addEventListener("mousedown", (e) => {
+  if (e.target !== ed) return;
+  const last = ed.lastElementChild;
+  if (!last) {
+    e.preventDefault();
+    const p = document.createElement("p");
+    p.innerHTML = "<br>";
+    ed.appendChild(p);
+    setCaret(p);
+    inp();
+    return;
+  }
+  const lastRect = last.getBoundingClientRect();
+  if (e.clientY > lastRect.bottom) {
+    e.preventDefault();
+    ed.focus();
+    const isEmptyP =
+      last.tagName === "P" &&
+      !last.textContent.replace(/[\s\u200b]/g, "") &&
+      !last.querySelector("img");
+    let target = last;
+    if (!isEmptyP) {
+      target = document.createElement("p");
+      target.innerHTML = "<br>";
+      ed.appendChild(target);
+      inp();
+    }
+    const r = document.createRange();
+    r.setStart(target, 0);
+    r.collapse(true);
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+  }
+});
+
 ed.onkeydown = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "e") {
     e.preventDefault();
@@ -844,6 +1175,7 @@ ed.onkeydown = (e) => {
       return;
     }
     if (e.key == "Escape") {
+      e.preventDefault();
       sm = null;
       $("#sl").hidden = true;
       return;
@@ -867,22 +1199,43 @@ ed.onkeydown = (e) => {
     el.closest("pre")
       ? ex("insertText", "  ")
       : ex(e.shiftKey ? "outdent" : "indent");
+    return;
   }
   if (e.key == "Enter" && !e.shiftKey) {
     const t = el.closest(".todo");
     if (t) {
       e.preventDefault();
-      if (!t.textContent.replace(/[\s\u200b]/g, ""))
-        t.outerHTML = "<p><br></p>";
-      else {
-        t.insertAdjacentHTML("afterend", TODO.replace("Tarefa", "\u200b"));
+      if (!t.textContent.replace(/[\s\u200b]/g, "")) {
+        const p = document.createElement("p");
+        p.innerHTML = "<br>";
+        t.replaceWith(p);
+        const r = document.createRange();
+        r.setStart(p, 0);
+        r.collapse(true);
+        s.removeAllRanges();
+        s.addRange(r);
+        sr = r.cloneRange();
+      } else {
+        t.insertAdjacentHTML("afterend", TODO);
         const r = document.createRange();
         r.selectNodeContents(t.nextElementSibling.querySelector("span"));
         r.collapse(false);
         s.removeAllRanges();
         s.addRange(r);
+        sr = r.cloneRange();
       }
       inp();
+      return;
+    }
+
+    if (el.closest("li,pre,td,th,.callout,.tg")) return;
+
+    const curBlk = blockAt(el);
+    if (curBlk && /^(H[1-3]|BLOCKQUOTE|P|DIV)$/.test(curBlk.tagName) && !curBlk.className) {
+      e.preventDefault();
+      if (!s.isCollapsed) s.deleteFromDocument();
+      splitBlockOnEnter(curBlk, s);
+      return;
     }
   }
 };
@@ -1033,9 +1386,9 @@ const RX = {},
     cmH: /#[^\n]*/,
     cmS: /--[^\n]*|\/\*[\s\S]*?\*\//,
     cmCss: /\/\*[\s\S]*?\*\//,
-    st: /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/,
+    st: /"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'/,
     bt: /`(?:\\.|[^`\\])*`/,
-    tq: /"""[\s\S]*?"""|'''[\s\S]*?'''/,
+    tq: /"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'/,
     key: /"(?:\\.|[^"\\\n])*"(?=\s*:)/,
     num: /\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFlLuU]*\b/,
     fn: /\b[A-Za-z_]\w*(?=\s*\()/,
@@ -1096,7 +1449,7 @@ function hl(t, l) {
         ? sp("hc", m)
         : m[0] == "<" && m.length > 1
           ? m
-              .split(/("[^"]*"|'[^']*')/)
+              .split(/("[^"]*"|\'[^\']*\')/)
               .map((x, i) => (!x ? "" : sp(i % 2 ? "hs" : "hk", x)))
               .join("")
           : esc(m),
@@ -1118,7 +1471,6 @@ function hl(t, l) {
   }
   return o + esc(t.slice(p));
 }
-/* reconhece a linguagem sozinho quando o seletor está em "Automático" */
 function detect(t) {
   const T = [
     ["json", /^\s*[{\[][\s\S]*[}\]]\s*$/],
@@ -1160,7 +1512,6 @@ function detect(t) {
     }
   return "text";
 }
-/* texto puro do bloco, posição do cursor e re-colorir sem perder o cursor */
 function txtOf(el) {
   let s = "";
   (function w(n) {
@@ -1262,7 +1613,6 @@ function ask(t, m, bs) {
   });
   o.hidden = false;
 }
-/* limpa o HTML de um arquivo importado: tira scripts, onclick=… e links perigosos */
 function clean(h) {
   const t = document.createElement("template");
   t.innerHTML = h;
@@ -1283,7 +1633,6 @@ function clean(h) {
   );
   return t.innerHTML;
 }
-/* confere o formato do arquivo e devolve a lista limpa (ou null se não for um backup válido) */
 function norm(a) {
   if (!Array.isArray(a)) return null;
   const seen = new Set(),
@@ -1335,6 +1684,7 @@ function imp(it, cur, mg) {
     S.cur = m.has(cur)
       ? cur
       : (all.find((i) => i.t == "note") || {}).id || null;
+  if (S.cur) syncUrl(S.cur, true);
   save();
   render();
   load();
@@ -1395,11 +1745,7 @@ const pgb = (c) =>
     return c;
   },
   go = (id) => {
-    S.cur = id;
-    save();
-    render();
-    load();
-    $("#ti").select();
+    openNote(id, { selectTitle: true });
   },
   isDesc = (x, id) => {
     while (x) {
@@ -1417,15 +1763,17 @@ function subpage() {
 $("#bc").onclick = (e) => {
   const a = e.target.closest("[data-id]");
   if (a) {
-    S.cur = a.dataset.id;
-    save();
-    render();
-    load();
+    openNote(a.dataset.id);
   }
 };
+
 /* ---------- tabelas, colunas, toggle, arrastar, atalhos, imagem ---------- */
-let drg;
-const dh = $("#dh");
+let drg,
+  drgZone = "after",
+  drgTarget = null;
+const gutter = $("#gutter"),
+  dh = $("#dh"),
+  bAdd = $("#b-add");
 const setCaret = (el) => {
     const r = document.createRange(),
       s = getSelection();
@@ -1447,8 +1795,12 @@ const setCaret = (el) => {
     while (t && t != ed && t.parentElement != ed) t = t.parentElement;
     return t && t != ed && ed.contains(t) ? t : null;
   },
-  clr = () =>
-    ed.querySelectorAll(".dro").forEach((x) => x.classList.remove("dro")),
+  clr = () => {
+    ed.querySelectorAll(".drop-before,.drop-after,.dragging-blk").forEach((x) =>
+      x.classList.remove("drop-before", "drop-after", "dragging-blk"),
+    );
+    drgTarget = null;
+  },
   MS = {
     "#": "h1",
     "##": "h2",
@@ -1462,6 +1814,7 @@ const setCaret = (el) => {
     "```": "pre",
     "---": "hr",
   };
+
 function shortcut(e) {
   if (!/^[\s\u00a0]$/.test(e.data || "")) return;
   const s = getSelection(),
@@ -1470,21 +1823,94 @@ function shortcut(e) {
     !n ||
     n.nodeType != 3 ||
     n.previousSibling ||
-    n.parentElement.closest("pre,code")
+    n.parentElement.closest("pre,code,li,td,th")
   )
     return;
   const k =
     MS[n.textContent.slice(0, s.anchorOffset).replace(/[\s\u00a0]+$/, "")];
   if (!k) return;
+
+  const curBlk = blockAt(n);
+  if (!curBlk) return;
+
   n.textContent = n.textContent.slice(s.anchorOffset);
-  const r = document.createRange();
-  r.setStart(n, 0);
-  r.collapse(true);
-  s.removeAllRanges();
-  s.addRange(r);
-  sr = r.cloneRange();
+
+  if (k == "h1" || k == "h2" || k == "h3" || k == "quote") {
+    const tag = k == "quote" ? "blockquote" : k;
+    const nb = document.createElement(tag);
+    nb.innerHTML =
+      cleanClone(
+        (() => {
+          const r = document.createRange();
+          r.selectNodeContents(curBlk);
+          return r.extractContents();
+        })(),
+      ).trim() || "<br>";
+    curBlk.replaceWith(nb);
+    const r = document.createRange();
+    r.setStart(nb, 0);
+    r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+    inp();
+    return;
+  }
+
+  if (k == "todo") {
+    const txt = curBlk.textContent.replace(/\u200b/g, "").trim();
+    const wrap = document.createElement("div");
+    wrap.innerHTML = TODO.replace("\u200b", txt ? esc(txt) : "\u200b");
+    const td = wrap.firstElementChild;
+    curBlk.replaceWith(td);
+    const sp = td.querySelector("span");
+    const r = document.createRange();
+    r.selectNodeContents(sp);
+    r.collapse(false);
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+    inp();
+    return;
+  }
+
+  if (k == "hr") {
+    const hr = document.createElement("hr");
+    const np = document.createElement("p");
+    np.innerHTML = curBlk.innerHTML.trim() || "<br>";
+    curBlk.replaceWith(hr, np);
+    const r = document.createRange();
+    r.setStart(np, 0);
+    r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+    inp();
+    return;
+  }
+
+  if (/^H[1-3]$/.test(curBlk.tagName)) {
+    const p = document.createElement("p");
+    p.innerHTML = curBlk.innerHTML || "<br>";
+    curBlk.replaceWith(p);
+    const r = document.createRange();
+    r.setStart(p, 0);
+    r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+  } else {
+    const r = document.createRange();
+    r.setStart(n, 0);
+    r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+  }
   A[k]();
+  inp();
 }
+
 function tbar() {
   const s = getSelection(),
     n = s.anchorNode,
@@ -1530,21 +1956,79 @@ $("#tt").onclick = (e) => {
   $("#tt").hidden = true;
   inp();
 };
-ed.addEventListener("mousemove", (e) => {
+
+/* Gutter lateral: + (inserir bloco abaixo) e alça de arraste (Correção 3) */
+function findNearestBlock(y) {
+  const kids = [...ed.children];
+  if (!kids.length) return null;
+  let best = kids[0];
+  let bestDist = Infinity;
+  for (const el of kids) {
+    const r = el.getBoundingClientRect();
+    const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+    if (d < bestDist) {
+      bestDist = d;
+      best = el;
+    }
+  }
+  return best;
+}
+
+document.addEventListener("mousemove", (e) => {
   if (drg) return;
-  const b = blockAt(e.target);
-  if (!b) return;
+  if (e.target.closest("#gutter")) return;
+  const edRect = ed.getBoundingClientRect();
+  if (
+    e.clientY < edRect.top - 10 ||
+    e.clientY > edRect.bottom + 10 ||
+    e.clientX < edRect.left - 56 ||
+    e.clientX > edRect.right + 16
+  ) {
+    gutter.hidden = true;
+    return;
+  }
+  const b = blockAt(e.target) || findNearestBlock(e.clientY);
+  if (!b) {
+    gutter.hidden = true;
+    return;
+  }
   const r = b.getBoundingClientRect();
-  dh._b = b;
-  dh.style.left = Math.max(0, r.left - 24) + "px";
-  dh.style.top = r.top + "px";
-  dh.hidden = false;
+  gutter._b = b;
+  gutter.style.left = Math.max(4, edRect.left - 46) + "px";
+  gutter.style.top = r.top + Math.min(4, Math.max(0, (r.height - 22) / 2)) + "px";
+  gutter.hidden = false;
 });
-ed.addEventListener("scroll", () => (dh.hidden = true));
+$("main").addEventListener("scroll", () => {
+  if (!drg) gutter.hidden = true;
+});
+
+bAdd.onmousedown = (e) => e.preventDefault();
+bAdd.onclick = () => {
+  const b = gutter._b;
+  if (!b) return;
+  const p = document.createElement("p");
+  p.innerHTML = "<br>";
+  b.after(p);
+  ed.focus();
+  const r = document.createRange();
+  r.setStart(p, 0);
+  r.collapse(true);
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+  sr = r.cloneRange();
+  inp();
+};
+
 dh.ondragstart = (e) => {
-  drg = dh._b;
-  e.dataTransfer.setData("text/plain", "b");
-  e.dataTransfer.setDragImage(drg, 0, 0);
+  drg = gutter._b;
+  if (!drg) return;
+  drg.classList.add("dragging-blk");
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", "velora-block");
+  try {
+    e.dataTransfer.setDragImage(drg, 16, 12);
+  } catch (err) {}
 };
 dh.ondragend = () => {
   drg = null;
@@ -1555,27 +2039,38 @@ dh.onclick = () =>
     dh,
     '<div class="it" data-c="dup">Duplicar bloco</div><div class="it" data-c="rm">Excluir bloco</div>',
     (c) => {
-      const b = dh._b;
+      const b = gutter._b;
       if (!b) return;
       c == "dup" ? b.after(b.cloneNode(true)) : b.remove();
-      dh.hidden = true;
+      gutter.hidden = true;
       inp();
     },
   );
+
 ed.ondragover = (e) => {
   if (!drg) return;
   e.preventDefault();
-  clr();
-  const b = blockAt(e.target);
-  if (b && b != drg) b.classList.add("dro");
+  e.dataTransfer.dropEffect = "move";
+  const b = blockAt(e.target) || findNearestBlock(e.clientY);
+  if (!b || b === drg || drg.contains(b)) return;
+  const r = b.getBoundingClientRect();
+  const zone = e.clientY < r.top + r.height / 2 ? "before" : "after";
+  if (drgTarget === b && drgZone === zone) return;
+  ed.querySelectorAll(".drop-before,.drop-after").forEach((x) =>
+    x.classList.remove("drop-before", "drop-after"),
+  );
+  drgTarget = b;
+  drgZone = zone;
+  b.classList.add(zone === "before" ? "drop-before" : "drop-after");
 };
+
 function dropB(e) {
-  const b = blockAt(e.target);
-  clr();
-  if (b && b != drg && !drg.contains(b)) {
-    const r = b.getBoundingClientRect();
-    e.clientY < r.top + r.height / 2 ? b.before(drg) : b.after(drg);
+  const b = drgTarget || blockAt(e.target) || findNearestBlock(e.clientY);
+  const zone = drgZone;
+  if (b && drg && b !== drg && !drg.contains(b)) {
+    zone === "before" ? b.before(drg) : b.after(drg);
   }
+  clr();
   drg = null;
   inp();
 }
@@ -1601,10 +2096,7 @@ ed.onclick = (e) => {
   if (cc) cp(cc.closest(".cb").querySelector("pre").textContent, cc);
   const pg = t.closest(".pg");
   if (pg && get(pg.dataset.pg)) {
-    S.cur = pg.dataset.pg;
-    save();
-    render();
-    load();
+    openNote(pg.dataset.pg);
   }
   if (t.classList.contains("ar")) {
     const g = t.closest(".tg");
@@ -1671,7 +2163,7 @@ function md(el) {
           "- [" +
           (n.querySelector("input").checked ? "x" : " ") +
           "] " +
-          n.textContent.trim() +
+          n.textContent.replace(/\u200b/g, "").trim() +
           "\n"
         );
       if (L.contains("callout"))
@@ -1782,6 +2274,45 @@ $("#pi").onclick = (e) =>
       head();
     },
   );
+
+/* ---------- Escape fecha qualquer menu ou janela (Correção 7) ---------- */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("#pop").hidden) {
+    $("#pop").hidden = true;
+    return;
+  }
+  if (sm || !$("#sl").hidden) {
+    sm = null;
+    $("#sl").hidden = true;
+    return;
+  }
+  if ($("#tb").classList.contains("on")) {
+    $("#tb").classList.remove("on");
+    $("#tb-more").hidden = true;
+    return;
+  }
+  if (!$("#tt").hidden) {
+    $("#tt").hidden = true;
+    return;
+  }
+  if (!$("#ov2").hidden) {
+    $("#ov2").hidden = true;
+    return;
+  }
+  if (!$("#ov3").hidden) {
+    $("#ov3").hidden = true;
+    return;
+  }
+  if (!$("#ov").hidden) {
+    $("#ov").hidden = true;
+    return;
+  }
+  if ($("#side").classList.contains("open")) {
+    $("#side").classList.remove("open");
+  }
+});
+
 /* ---------- nuvem: Google Drive (pasta escondida do app) ---------- */
 const GS = "https://www.googleapis.com/auth/drive.appdata",
   GF = "notas-backup.json";
@@ -1985,7 +2516,6 @@ $("#cdc").onclick = () => {
   lss("g_on", "");
   cmsg("Desconectado. O backup continua guardado no seu Drive.");
 };
-/* "Salvar .json" também envia para o Drive quando a nuvem já foi conectada */
 $("#ex").addEventListener("click", () => {
   if (lsg("g_on") && lsg("g_cid"))
     cloudSave()
@@ -1993,7 +2523,17 @@ $("#ex").addEventListener("click", () => {
       .catch((e) => toast("Drive: " + e.message));
 });
 if (lsg("g_on")) gLoad().catch(() => {});
+
+/* Inicialização respeitando hash na URL (Correção 6) */
+const initialUrlId = readUrlNoteId();
+if (initialUrlId && get(initialUrlId) && !hid(get(initialUrlId))) {
+  S.cur = initialUrlId;
+}
+if (S.cur && get(S.cur)) {
+  syncUrl(S.cur, true);
+}
 render();
 load();
 updateStorageMeter(false);
 window.addEventListener("storage", () => updateStorageMeter(false));
+

@@ -25,6 +25,7 @@ if (!S || !S.items)
         id: "a",
         t: "note",
         n: "Bem-vindo 👋",
+        origin: "welcome",
         p: null,
         h:
           "<h1>Bem-vindo</h1><p>Digite <b>/</b> para inserir blocos, ou use a barra ao selecionar texto.</p>" +
@@ -131,12 +132,14 @@ function updateStorageMeter(unsaved = false) {
 const save = () => {
     try {
       localStorage.setItem("notas", JSON.stringify(S));
+      localStorage.setItem("velora-local-ts", String(Date.now()));
       $("#st").textContent = "";
       updateStorageMeter(false);
     } catch (e) {
       $("#st").textContent = "Armazenamento cheio";
       updateStorageMeter(true);
     }
+    if (window.__veloraSaved) window.__veloraSaved();
   },
   sv = () => {
     clearTimeout(tm);
@@ -1843,6 +1846,8 @@ function norm(a) {
       f: !!i.f,
       o: i.o ? 1 : 0,
       ...(typeof i.up == "number" ? { up: i.up } : {}),
+      ...(typeof i.del == "number" ? { del: i.del } : {}),
+      ...(i.origin == "welcome" ? { origin: "welcome" } : {}),
     });
   }
   return a.length && !o.length ? null : o;
@@ -3295,3 +3300,282 @@ load();
 updateStorageMeter(false);
 window.addEventListener("storage", () => updateStorageMeter(false));
 
+/* ---------- sincronização Supabase + cache IndexedDB ----------
+   Local-first: editar nunca espera a rede. O Supabase (mesmo projeto do
+   Corrente, tabela velora_state) sincroniza entre aparelhos; o IndexedDB
+   guarda a cópia local grande, além do limite de ~5 MB do localStorage. */
+const VS = window.VELORA_SYNC;
+let sbBusy = false,
+  sbConflict = false,
+  sbTimer = null,
+  sbLastTry = 0,
+  sbPendingRemote = null;
+const sbBtn = $("#sb");
+function sbStatus(kind, label, detail) {
+  if (sbBtn) {
+    sbBtn.className = kind || "";
+    sbBtn.innerHTML = '<span class="dot"></span>' + esc(label);
+    sbBtn.title = detail || label;
+  }
+  const st = $("#sst");
+  if (st && detail) st.textContent = detail;
+}
+function sbTime() {
+  return new Date().toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+/* IndexedDB: cópia local sem o teto do localStorage. */
+function idbOpen() {
+  return new Promise((ok, no) => {
+    if (!window.indexedDB) return no(new Error("sem IndexedDB"));
+    const r = indexedDB.open("velora", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+}
+async function idbPut(key, value) {
+  const db = await idbOpen();
+  return new Promise((ok, no) => {
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(value, key);
+    tx.oncomplete = () => ok();
+    tx.onerror = () => no(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((ok, no) => {
+    const rq = db.transaction("kv").objectStore("kv").get(key);
+    rq.onsuccess = () => ok(rq.result || null);
+    rq.onerror = () => no(rq.error);
+  });
+}
+let idbTimer = null,
+  sbEditedAfterBoot = false;
+function localGen() {
+  return parseInt(localStorage.getItem("velora-local-gen") || "0", 10) || 0;
+}
+function idbSaveSoon() {
+  clearTimeout(idbTimer);
+  idbTimer = setTimeout(() => {
+    const gen = localGen() + 1;
+    try { localStorage.setItem("velora-local-gen", String(gen)); } catch (e) {}
+    idbPut("state", { ts: Date.now(), gen, state: S }).catch(() => {});
+  }, 600);
+}
+function applyState(next, keepCur) {
+  const items = norm(next && next.items);
+  if (!items) return false;
+  const cur = keepCur && items.some((i) => i.id == S.cur && !i.del) ? S.cur : next.cur;
+  S = { cur, items, mig1: 1 };
+  if (!get(S.cur) || hid(get(S.cur))) {
+    const first = S.items.find((i) => !i.del);
+    S.cur = first ? first.id : null;
+  }
+  save();
+  render();
+  load();
+  if (S.cur) syncUrl(S.cur, true);
+  return true;
+}
+async function sbBackupLoser(state, origem) {
+  const key = "backup-conflito-" + new Date().toISOString();
+  try {
+    await idbPut(key, { ts: Date.now(), origem, state });
+  } catch (e) {
+    try {
+      localStorage.setItem("velora-" + key, JSON.stringify(state));
+    } catch (e2) {}
+  }
+}
+function sbShowConflict(session, row) {
+  sbConflict = true;
+  sbStatus("err", "Conflito", "Este aparelho e a nuvem mudaram. Escolha qual versão fica; a outra vai para um backup local.");
+  const alive = (st) => (st.items || []).filter((i) => !i.del).length;
+  const blocks = (st) => (st.items || []).reduce((n, i) => n + ((i.h || "").match(/<(p|div|h[1-6]|li|table|hr|blockquote|pre)[ >]/g) || []).length, 0);
+  const remoteWhen = row.updated_at
+    ? new Date(row.updated_at).toLocaleString("pt-BR")
+    : "data desconhecida";
+  ask(
+    "Qual versão fica?",
+    "Este aparelho tem " + alive(S) + " páginas e " + blocks(S) + " blocos. A nuvem tem " + alive(row.state) +
+      " páginas e " + blocks(row.state) + " blocos (atualizada em " + remoteWhen + "). A versão que não ficar será guardada num backup local deste aparelho.",
+    [
+      ["Usar a da nuvem", async () => {
+        await sbBackupLoser(S, "este aparelho");
+        sbConflict = false;
+        if (applyState(row.state, true)) {
+          VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
+          sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + " (versão da nuvem). A deste aparelho ficou em backup local.");
+          toast("Versão da nuvem aplicada. A anterior ficou em backup local.");
+        }
+      }],
+      ["Usar a deste aparelho", async () => {
+        await sbBackupLoser(row.state, "nuvem");
+        sbConflict = false;
+        try {
+          const pushed = await VS.pushRemote(session, Object.assign({}, S, { schema: 1 }), row.revision + 1, row.revision);
+          VS.setMeta({ revision: pushed.revision, hash: VS.hashState(S) });
+          sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + " (versão deste aparelho). A da nuvem ficou em backup local.");
+          toast("Versão deste aparelho enviada. A da nuvem ficou em backup local.");
+        } catch (e) {
+          sbStatus("err", "Erro ao sincronizar", e.message);
+        }
+      }],
+      ["Decidir depois", () => { sbConflict = false; }],
+    ],
+  );
+}
+async function syncNow(manual) {
+  if (!VS || !VS.isConfigured() || sbBusy || sbConflict) return;
+  sbBusy = true;
+  try {
+    const session = await VS.currentSession().catch((e) => {
+      if (e && (e.status === 401 || e.status === 403)) return null;
+      throw e;
+    });
+    if (!session) {
+      sbStatus("", "Entrar", "Entre para sincronizar entre aparelhos. Sem login, suas notas ficam só aqui.");
+      $("#slogin").hidden = false;
+      $("#sacts").hidden = true;
+      return;
+    }
+    $("#slogin").hidden = true;
+    $("#sacts").hidden = false;
+    sbStatus("busy", "Sincronizando…", "Sincronizando…");
+    const row = await VS.fetchRemote(session);
+    const meta = VS.getMeta();
+    const localHash = VS.hashState(S);
+    const action = VS.decideSync({
+      remoteExists: !!row,
+      localSample: VS.isSampleState(S),
+      localHash,
+      remoteHash: row ? VS.hashState(row.state) : null,
+      metaHash: meta.hash || null,
+      metaRevision: meta.revision != null ? meta.revision : null,
+      remoteRevision: row ? row.revision : null,
+    });
+    if (action === "wait") {
+      sbStatus("", "Aguardando notas", "Conta conectada. Abra a Velora no aparelho que tem suas notas e entre lá primeiro; depois este aparelho baixa tudo.");
+    } else if (action === "uptodate") {
+      VS.setMeta({ revision: row.revision, hash: localHash });
+      sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + ".");
+      if (manual) toast("Tudo sincronizado ✓");
+    } else if (action === "pull") {
+      if (document.activeElement === ed && ed.contains(document.activeElement)) {
+        sbPendingRemote = row;
+        sbStatus("busy", "Nova versão na nuvem", "Há uma versão nova na nuvem. Ela entra quando você sair do editor ou clicar em Sincronizar agora.");
+      } else if (applyState(row.state, true)) {
+        VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
+        sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
+        toast("Notas atualizadas da nuvem ✓");
+      } else {
+        sbStatus("err", "Erro ao sincronizar", "A versão da nuvem veio inválida; nada foi alterado aqui.");
+      }
+    } else if (action === "push") {
+      const expected = row ? row.revision : null;
+      const pushed = await VS.pushRemote(session, Object.assign({}, S, { schema: 1 }), (row ? row.revision : 0) + 1, expected);
+      VS.setMeta({ revision: pushed.revision, hash: VS.hashState(S) });
+      sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + ".");
+      if (window.__veloraBc) window.__veloraBc.postMessage("synced");
+      if (manual) toast("Sincronizado ✓");
+    } else {
+      sbShowConflict(session, row);
+    }
+  } catch (e) {
+    if (e && e.revisionConflict) {
+      sbBusy = false;
+      return syncNow(manual);
+    }
+    const offline = !navigator.onLine;
+    sbStatus("err", offline ? "Offline" : "Erro ao sincronizar",
+      offline ? "Sem internet agora. Suas notas estão salvas neste aparelho e sincronizam quando a conexão voltar."
+              : "Não consegui sincronizar: " + e.message + " Suas notas seguem salvas neste aparelho.");
+  } finally {
+    sbBusy = false;
+  }
+}
+window.__veloraSaved = () => {
+  sbEditedAfterBoot = true;
+  idbSaveSoon();
+  if (!VS || !VS.getSession() || sbConflict) return;
+  const meta = VS.getMeta();
+  if (meta.hash && VS.hashState(S) === meta.hash) return;
+  clearTimeout(sbTimer);
+  sbTimer = setTimeout(() => syncNow(false), 2500);
+};
+if (sbBtn) sbBtn.onclick = () => { $("#ov4").hidden = false; syncNow(false); };
+$("#scl").onclick = () => ($("#ov4").hidden = true);
+$("#sgh").onclick = () => { try { VS.loginGitHub(); } catch (e) { $("#smsg").textContent = e.message; } };
+$("#sml").onclick = async () => {
+  $("#smsg").textContent = "Enviando link…";
+  try {
+    const r = await VS.sendMagicLink($("#sem").value);
+    $("#smsg").textContent = "Link enviado para " + r.email + ". Abra o e-mail neste aparelho e toque no link.";
+  } catch (e) { $("#smsg").textContent = e.message; }
+};
+$("#snow").onclick = () => {
+  if (sbPendingRemote) {
+    const row = sbPendingRemote;
+    sbPendingRemote = null;
+    if (applyState(row.state, true)) {
+      VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
+      sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
+    }
+    return;
+  }
+  syncNow(true);
+};
+$("#sout").onclick = async () => {
+  await VS.logout();
+  $("#slogin").hidden = false;
+  $("#sacts").hidden = true;
+  sbStatus("", "Entrar", "Você saiu. Suas notas continuam neste aparelho e na nuvem.");
+  $("#smsg").textContent = "";
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - sbLastTry > 15000) {
+    sbLastTry = Date.now();
+    syncNow(false);
+  }
+});
+window.addEventListener("online", () => syncNow(false));
+/* Outras abas da Velora: quando uma sincroniza, as outras conferem. */
+try {
+  const bc = new BroadcastChannel("velora-sync");
+  bc.onmessage = () => { if (Date.now() - sbLastTry > 3000) { sbLastTry = Date.now(); syncNow(false); } };
+  window.__veloraBc = bc;
+} catch (e) {}
+ed.addEventListener("focusout", () => {
+  if (!sbPendingRemote) return;
+  const row = sbPendingRemote;
+  sbPendingRemote = null;
+  if (VS.hashState(S) === (VS.getMeta().hash || "")) {
+    if (applyState(row.state, true)) {
+      VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
+      sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
+    }
+  } else syncNow(false);
+});
+/* Boot: volta do login, cópia grande do IndexedDB e primeira sincronização. */
+(async () => {
+  if (VS) {
+    const came = VS.captureAuthCallback();
+    if (came) toast("Entrada feita ✓ Sincronizando suas notas…");
+    else if (VS.getLastAuthError()) toast(VS.getLastAuthError());
+  }
+  try {
+    const rec = await idbGet("state");
+    /* Geracao monotona, nao relogio; e leitura atrasada nunca passa por
+       cima de edicao feita logo apos abrir. */
+    if (!sbEditedAfterBoot && rec && rec.state && (rec.gen || 0) > localGen() &&
+        VS.hashState(rec.state) !== VS.hashState(S)) {
+      applyState(rec.state, true);
+    }
+  } catch (e) {}
+  if (VS && VS.getSession()) syncNow(false);
+  else sbStatus("", "Entrar", "Entre para sincronizar entre aparelhos. Sem login, suas notas ficam só aqui.");
+})();

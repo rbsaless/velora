@@ -7,7 +7,7 @@
   <div style="display:flex;gap:6px"><button id="q" title="Buscar (Ctrl+K)">🔍 Buscar <span class="kbd">Ctrl K</span></button><button id="sc" title="Recolher barra">«</button></div>
   <div style="display:flex;gap:6px"><button id="nn" style="flex:1">＋ Página</button><button id="th" title="Alternar modo escuro/claro">🌙</button></div>
   <div id="tr"></div>
-  <div id="foot-actions"><button id="ex" title="Salvar tudo em um arquivo .json">💾 Salvar .json</button><button id="cloud" title="Backup no Google Drive">☁ Nuvem</button><button id="im" title="Importar um .json salvo">📂</button></div>
+  <div id="foot-actions"><button id="ex" title="Salvar tudo em um arquivo .json">💾 .json</button><button id="cloud" title="Backup no Google Drive">☁ Drive</button><button id="im" title="Importar um .json salvo">📂</button></div>
   <section id="storage" aria-label="Uso do armazenamento local" title="Estimativa do espaço ocupado no armazenamento deste navegador">
     <div class="storage-head"><span>Armazenamento</span><span id="storage-percent">Calculando…</span></div>
     <div class="storage-track" role="progressbar" aria-label="Armazenamento local utilizado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
@@ -21,7 +21,7 @@
   <div class="empty" id="empty" hidden>Nenhuma nota. Crie uma à esquerda. <button id="hb2">☰ Abrir barra</button></div>
   <div id="main" style="display:contents">
     <div id="topbar"><button id="hb">☰</button><nav id="bc" aria-label="Caminho da página"></nav><span id="edited"></span><span id="st" style="color:#f66"></span>
-      <button id="fav" title="Favoritar">☆</button><button id="pgmenu" title="Opções da página">•••</button></div>
+      <button id="sb" title="Sincronização automática entre aparelhos (Supabase)"><span class="dot"></span>Entrar</button><button id="fav" title="Favoritar">☆</button><button id="pgmenu" title="Opções da página">•••</button></div>
     <div id="head"><button id="pi" title="Mudar ícone">📄</button><textarea id="ti" rows="1" placeholder="Sem título"></textarea></div>
     <div id="pgacts" hidden><button id="wd">⇔ Largura</button><button id="md">⬇ .md</button><button id="mv">Mover</button><button id="dl">🗑 Excluir</button></div>
     <div id="tb">
@@ -80,7 +80,19 @@
  <li>Copie o ID (termina em <code>.apps.googleusercontent.com</code>), cole acima e clique em <b>Guardar ID</b>.</li></ol></details>
  <div style="text-align:right"><button id="ccl" class="bd">Fechar</button></div>
 </div></div>
+<div id="ov4" hidden><div>
+ <b style="font-size:20px">⇅ Sincronização</b>
+ <p style="margin:0;color:var(--m)">Suas notas sincronizam sozinhas entre computador, tablet e celular, no mesmo Supabase do Corrente de Estudos, numa gaveta separada só da Velora. O backup em <b>.json</b> e no <b>Drive</b> continua como segurança. Sem login, a Velora funciona só neste aparelho.</p>
+ <b id="sst"></b>
+ <div id="slogin">
+  <button class="pri" id="sgh" style="width:100%">Entrar com GitHub</button>
+  <div style="display:flex;gap:8px;margin-top:8px"><input id="sem" type="email" placeholder="ou seu e-mail para receber o link de entrada"><button id="sml" class="bd">Enviar link</button></div>
+ </div>
+ <div id="sacts" hidden style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="snow">Sincronizar agora</button><button class="bd" id="sout">Sair</button></div>
+ <div id="smsg" style="min-height:1.4em"></div>
+ <div style="text-align:right"><button id="scl" class="bd">Fechar</button></div>
+</div></div>
 <div id="toast" hidden></div>
 <div id="ov" hidden><div><b>Markdown da nota</b><textarea id="ta" readonly></textarea>
   <div style="display:flex;gap:6px;justify-content:flex-end"><button id="cp">Copiar</button><button id="dw">Baixar .md</button><button id="cl">Fechar</button></div></div></div>
-<script src="app.js"></script></body></html>
+<script src="sync.js"></script><script src="app.js"></script></body></html>

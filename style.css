@@ -1581,3 +1581,15 @@ select {
 #gutter {
   transition: opacity 0.12s;
 }
+
+/* ---- sincronização Supabase ---- */
+#ov4{position:fixed;inset:0;background:#000a;z-index:40;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+#ov4[hidden]{display:none}
+#ov4>div{background:var(--p);border:1px solid var(--b);border-radius:12px;box-shadow:0 20px 60px #0007;padding:20px;width:min(520px,94vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#ov4 input{flex:1;min-width:0;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:8px 10px}
+#ov4 .bd{border:1px solid var(--b);color:var(--t);padding:6px 12px}
+#ov4 .pri{background:var(--ac);color:#fff;padding:7px 14px;font-weight:600}
+#sb .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--m);margin-right:5px;vertical-align:1px}
+#sb.ok .dot{background:#2fbf71}
+#sb.busy .dot{background:#f5a623}
+#sb.err .dot{background:#f66}

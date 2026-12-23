@@ -114,10 +114,29 @@
 
   /* Hash do conteúdo que importa (itens), sem a página aberta: trocar de
      página não é mudança de conteúdo e não deve disparar sincronização. */
+  /* JSON canonico com chaves ordenadas: o Postgres jsonb reordena as
+     chaves ao guardar, e sem isso o mesmo conteudo gerava hash diferente
+     na nuvem e no aparelho, repetindo o conflito a cada recarga. */
+  function canonical(value) {
+    if (Array.isArray(value))
+      return "[" + value.map(canonical).join(",") + "]";
+    if (value && typeof value === "object")
+      return (
+        "{" +
+        Object.keys(value)
+          .sort()
+          .map(function (k) {
+            return JSON.stringify(k) + ":" + canonical(value[k]);
+          })
+          .join(",") +
+        "}"
+      );
+    return JSON.stringify(value);
+  }
   function hashState(state) {
     var text = "";
     try {
-      text = JSON.stringify((state && state.items) || []);
+      text = canonical((state && state.items) || []);
     } catch (e) {
       text = "";
     }
@@ -151,6 +170,8 @@
     if (o.localHash && o.localHash === o.remoteHash) return "uptodate";
     if (o.localSample) return "pull";
     var hasMeta = o.metaRevision != null && !!o.metaHash;
+    if (hasMeta && o.remoteRevision === o.metaRevision && o.localHash === o.metaHash)
+      return "uptodate";
     if (hasMeta && o.remoteRevision === o.metaRevision && o.localHash !== o.metaHash)
       return "push";
     if (hasMeta && o.remoteRevision !== o.metaRevision && o.localHash === o.metaHash)

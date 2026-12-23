@@ -2009,38 +2009,103 @@ function shortcut(e) {
   if (!/^[\s\u00a0]$/.test(e.data || "")) return false;
   const s = getSelection(),
     n = s.anchorNode;
-  if (
-    !n ||
-    n.nodeType != 3 ||
-    n.previousSibling ||
-    n.parentElement.closest("pre,code,li,td,th,.todo,.callout,.tg,.cb")
-  )
-    return false;
-  const k =
-    MS[n.textContent.slice(0, s.anchorOffset).replace(/[\s\u00a0]+$/, "")];
+  if (!n || n.nodeType != 3 || !s.isCollapsed) return false;
+  if (n.parentElement.closest("pre,code,td,th,.callout,.tg,.cb")) return false;
+  /* Item vazio de lista/tarefa também converte: só o marcador digitado
+     no item, sem conteúdo, senão o marcador fica literal. */
+  const todoEl = n.parentElement.closest(".todo"),
+    liEl = todoEl ? null : n.parentElement.closest("li");
+  if (!todoEl && !liEl && n.previousSibling) return false;
+  const marker = n.textContent
+    .slice(0, s.anchorOffset)
+    .replace(/\u200b/g, "")
+    .replace(/[\s\u00a0]+$/, "");
+  const k = MS[marker];
   if (!k) return false;
 
-  const curBlk = blockAt(n);
-  if (!curBlk || curBlk.className) return false;
+  const contentRoot = todoEl
+    ? todoEl.querySelector("span") || todoEl
+    : liEl || blockAt(n);
+  if (!contentRoot) return false;
+  if (todoEl || liEl) {
+    const whole = contentRoot.textContent.replace(/\u200b/g, "");
+    if (whole != marker + " " && whole != marker + "\u00a0") return false;
+    if (contentRoot.querySelector("img,table,ul,ol,.pg,.cb")) return false;
+  }
+
+  const curBlk = todoEl || blockAt(n);
+  if (!curBlk || (curBlk.className && !todoEl)) return false;
   /* O marcador precisa ser todo o conteúdo antes do cursor neste bloco. */
-  if (curBlk.firstChild && curBlk.firstChild != n && curBlk.firstChild.nodeType == 1)
+  if (
+    !todoEl &&
+    !liEl &&
+    curBlk.firstChild &&
+    curBlk.firstChild != n &&
+    curBlk.firstChild.nodeType == 1
+  )
     return false;
+
+  /* Troca o bloco atual; em lista, parte a lista em antes/depois para
+     não tocar nos outros itens. */
+  const replaceBlk = (...els) => {
+    if (!liEl) {
+      curBlk.replaceWith(...els);
+      return;
+    }
+    const list = liEl.parentElement,
+      items = [...list.children],
+      at = items.indexOf(liEl),
+      seq = [];
+    if (at > 0) {
+      const before = list.cloneNode(false);
+      items.slice(0, at).forEach((x) => before.appendChild(x));
+      seq.push(before);
+    }
+    seq.push(...els);
+    if (at < items.length - 1) {
+      const after = list.cloneNode(false);
+      items.slice(at + 1).forEach((x) => after.appendChild(x));
+      seq.push(after);
+    }
+    list.replaceWith(...seq);
+  };
+  const caretIn = (el, atEnd) => {
+    const r = document.createRange();
+    if (atEnd) {
+      r.selectNodeContents(el);
+      r.collapse(false);
+    } else {
+      r.setStart(el, 0);
+      r.collapse(true);
+    }
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+  };
 
   histForce = true;
   n.textContent = n.textContent.slice(s.anchorOffset);
+
+  /* Mesmo tipo do item atual: só apaga o marcador, sem partir a lista. */
+  if (todoEl && k == "todo") {
+    contentRoot.textContent = "\u200b";
+    caretIn(contentRoot, true);
+    inp();
+    return true;
+  }
+  if (liEl && (k == "ul" || k == "ol") && liEl.parentElement.tagName == k.toUpperCase()) {
+    liEl.innerHTML = "<br>";
+    caretIn(liEl, false);
+    inp();
+    return true;
+  }
 
   if (k == "h1" || k == "h2" || k == "h3" || k == "quote") {
     const tag = k == "quote" ? "blockquote" : k;
     const nb = document.createElement(tag);
     nb.innerHTML =
-      cleanClone(
-        (() => {
-          const r = document.createRange();
-          r.selectNodeContents(curBlk);
-          return r.extractContents();
-        })(),
-      ).trim() || "<br>";
-    curBlk.replaceWith(nb);
+      contentRoot.innerHTML.replace(/\u200b/g, "").trim() || "<br>";
+    replaceBlk(nb);
     const r = document.createRange();
     r.setStart(nb, 0);
     r.collapse(true);
@@ -2052,11 +2117,11 @@ function shortcut(e) {
   }
 
   if (k == "todo") {
-    const txt = curBlk.textContent.replace(/\u200b/g, "").trim();
+    const txt = contentRoot.textContent.replace(/\u200b/g, "").trim();
     const wrap = document.createElement("div");
     wrap.innerHTML = TODO.replace("\u200b", txt ? esc(txt) : "\u200b");
     const td = wrap.firstElementChild;
-    curBlk.replaceWith(td);
+    replaceBlk(td);
     const sp = td.querySelector("span");
     const r = document.createRange();
     r.selectNodeContents(sp);
@@ -2071,8 +2136,8 @@ function shortcut(e) {
   if (k == "hr") {
     const hr = document.createElement("hr");
     const np = document.createElement("p");
-    np.innerHTML = curBlk.innerHTML.trim() || "<br>";
-    curBlk.replaceWith(hr, np);
+    np.innerHTML = contentRoot.innerHTML.replace(/\u200b/g, "").trim() || "<br>";
+    replaceBlk(hr, np);
     const r = document.createRange();
     r.setStart(np, 0);
     r.collapse(true);
@@ -2085,9 +2150,9 @@ function shortcut(e) {
 
   /* Conversões estruturais manuais, sempre NESTE bloco (item 1):
      execCommand aqui convertia o bloco anterior em alguns casos. */
-  const restHtml = curBlk.innerHTML.trim();
+  const restHtml = contentRoot.innerHTML.replace(/\u200b/g, "").trim();
   const place = (el, sel) => {
-    curBlk.replaceWith(el);
+    replaceBlk(el);
     const r = document.createRange();
     if (sel) {
       r.selectNodeContents(sel);
@@ -2119,10 +2184,12 @@ function shortcut(e) {
   }
   if (k == "pre") {
     const wrap = document.createElement("div");
-    wrap.innerHTML = cbk(esc(curBlk.textContent.trim() || "// código"));
+    wrap.innerHTML = cbk(
+      esc(contentRoot.textContent.replace(/\u200b/g, "").trim() || "// código"),
+    );
     const cb = wrap.firstElementChild;
     const after = wrap.children[1];
-    curBlk.replaceWith(cb, after);
+    replaceBlk(cb, after);
     const r = document.createRange();
     r.selectNodeContents(cb.querySelector("pre"));
     r.collapse(false);
@@ -2419,6 +2486,54 @@ dh.addEventListener("pointerdown", (e) => {
   dh.addEventListener("pointermove", onMove);
   dh.addEventListener("pointerup", onUp);
   dh.addEventListener("pointercancel", onUp);
+});
+
+/* Seleção múltipla arrastando na margem esquerda da coluna: começar o
+   arrasto na faixa livre à esquerda do texto (até ~72px antes da coluna,
+   fora dos botões + e ⋮⋮ do gutter) e descer/subir seleciona o intervalo
+   de blocos com a faixa visual .sel-blk. Clique dentro do texto continua
+   escrevendo e arrastar pela alça continua movendo o bloco. */
+document.addEventListener("pointerdown", (e) => {
+  if (e.button != 0 || (e.pointerType && e.pointerType != "mouse" && e.pointerType != "pen"))
+    return;
+  const t = e.target;
+  if (
+    !t.closest ||
+    t.closest(
+      "#ed,#gutter,#side,#topbar,#search-ov,#pop,#sl,#ov,#ov2,#ov3,button,input,textarea,select,a",
+    )
+  )
+    return;
+  const edRect = ed.getBoundingClientRect();
+  if (
+    e.clientX >= edRect.left - 2 ||
+    e.clientX < edRect.left - 72 ||
+    e.clientY < edRect.top ||
+    e.clientY > edRect.bottom
+  )
+    return;
+  const start = findNearestBlock(e.clientY);
+  if (!start) return;
+  e.preventDefault();
+  const kids = [...ed.children],
+    from = kids.indexOf(start);
+  const apply = (y) => {
+    const cur = findNearestBlock(y);
+    if (!cur) return;
+    const to = kids.indexOf(cur);
+    setSel(kids.slice(Math.min(from, to), Math.max(from, to) + 1));
+  };
+  apply(e.clientY);
+  if (document.activeElement) document.activeElement.blur();
+  const onMove = (ev) => apply(ev.clientY);
+  const onUp = () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    document.removeEventListener("pointercancel", onUp);
+  };
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onUp);
+  document.addEventListener("pointercancel", onUp);
 });
 document.addEventListener("keydown", (e) => {
   if (!selBlks.size) return;
@@ -2928,7 +3043,32 @@ function blockText(h) {
   t.content
     .querySelectorAll(".ch,.ar,input,select,button,.pg,script,style")
     .forEach((x) => x.remove());
-  return (t.content.textContent || "")
+  /* Junta blocos com espaço: textContent puro concatenava o fim de um
+     bloco com o começo do próximo no trecho da busca. */
+  const BLOCK =
+    /^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE|PRE|TABLE|TR|TD|TH|HR|SECTION|ARTICLE)$/;
+  let out = "";
+  (function walk(node) {
+    for (const c of node.childNodes) {
+      if (c.nodeType == 3) out += c.data;
+      else if (c.nodeType == 1) {
+        if (c.nodeName == "BR") {
+          out += " ";
+          continue;
+        }
+        const isBlock =
+          BLOCK.test(c.nodeName) ||
+          c.classList.contains("todo") ||
+          c.classList.contains("tg") ||
+          c.classList.contains("callout") ||
+          c.classList.contains("cb");
+        if (isBlock) out += " ";
+        walk(c);
+        if (isBlock) out += " ";
+      }
+    }
+  })(t.content);
+  return out
     .replace(/\u200b/g, "")
     .replace(/\s+/g, " ")
     .trim();

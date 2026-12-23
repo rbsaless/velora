@@ -22,6 +22,7 @@
   var META_KEY = "velora-sync-meta";
   var MAX_CLOUD_BYTES = 16 * 1024 * 1024;
   var lastAuthError = null;
+  var justCaptured = false;
 
   function config() {
     return {
@@ -214,6 +215,7 @@
       return null;
     }
     lastAuthError = null;
+    justCaptured = true;
     writeJson(SESSION_KEY, parsed.session);
     return parsed.session;
   }
@@ -392,8 +394,17 @@
     }
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
+  /* Captura imediata ao carregar: o app troca o fragmento para #note=id
+     ao abrir a pagina inicial, o que apagaria o #access_token da volta
+     do login antes do boot capturar a sessao. */
+  try {
+    captureAuthCallback();
+  } catch (e) {}
   return {
     isConfigured: isConfigured,
+    justCapturedAuth: function () {
+      return justCaptured;
+    },
     parseAuthCallback: parseAuthCallback,
     captureAuthCallback: captureAuthCallback,
     getLastAuthError: getLastAuthError,

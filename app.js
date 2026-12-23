@@ -3560,7 +3560,7 @@ ed.addEventListener("focusout", () => {
 /* Boot: volta do login, cópia grande do IndexedDB e primeira sincronização. */
 (async () => {
   if (VS) {
-    const came = VS.captureAuthCallback();
+    const came = VS.captureAuthCallback() || (VS.justCapturedAuth && VS.justCapturedAuth());
     if (came) toast("Entrada feita ✓ Sincronizando suas notas…");
     else if (VS.getLastAuthError()) toast(VS.getLastAuthError());
   }

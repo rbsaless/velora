@@ -81,50 +81,47 @@ function ensureTail(box) {
     box.insertAdjacentHTML("beforeend", "<p><br></p>");
 }
 /* Estima o uso do localStorage da origem atual (não apenas das notas). */
-const STORAGE_LIMIT = 5 * 1024 * 1024; // referência aproximada: 5 MiB
+/* Medidor do espaco no Supabase: tamanho das notas em relacao aos
+   500 MB do banco gratuito. Nao soma o localStorage da origem, que e
+   compartilhado com os outros apps em rbsaless.github.io e gerava
+   alarme falso de 105%. */
+const SUPABASE_LIMIT = 500 * 1024 * 1024;
 function updateStorageMeter(unsaved = false) {
   if (!$("#storage")) return;
   let bytes = 0;
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      const value = localStorage.getItem(key) || "";
-      bytes += (key.length + value.length) * 2;
-    }
+    bytes = new TextEncoder().encode(JSON.stringify(S)).length;
   } catch (e) {
-    $("#storage-used").textContent = "Indisponível";
-    $("#storage-percent").textContent = "—";
-    $("#storage-note").textContent = "Não foi possível consultar o armazenamento.";
-    return;
+    bytes = JSON.stringify(S).length;
   }
-  const percent = Math.round((bytes / STORAGE_LIMIT) * 100);
-  const shownPercent = Math.min(percent, 100);
-  const formatMiB = (n) => (n / (1024 * 1024)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  $("#storage-used").textContent = formatMiB(bytes) + " MiB";
-  $("#storage-limit").textContent = "de ~5 MiB";
-  $("#storage-percent").textContent = percent + "%";
-  $("#storage-fill").style.width = shownPercent + "%";
+  const percent = (bytes / SUPABASE_LIMIT) * 100;
+  const fmt = (n) =>
+    n < 1024 * 1024
+      ? Math.max(1, Math.round(n / 1024)).toLocaleString("pt-BR") + " KB"
+      : (n / (1024 * 1024)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MB";
+  const logged = !!(window.VELORA_SYNC && VELORA_SYNC.getSession());
+  $(".storage-head span").textContent = logged ? "Armazenamento na nuvem" : "Notas neste aparelho";
+  $("#storage-used").textContent = fmt(bytes);
+  $("#storage-limit").textContent = logged ? "de 500 MB no Supabase (estimativa)" : "neste aparelho";
+  $("#storage-percent").textContent = !logged
+    ? "—"
+    : percent < 0.1 ? "menos de 0,1%" : percent.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+  $("#storage-fill").style.width = Math.max(percent, 0.5) + "%";
   $("#storage-fill").className = percent >= 95 ? "critical" : percent >= 85 ? "danger" : percent >= 70 ? "warning" : "";
-  $(".storage-track").setAttribute("aria-valuenow", String(shownPercent));
+  $(".storage-track").setAttribute("aria-valuenow", String(Math.min(100, Math.round(percent))));
   const note = $("#storage-note"), warning = $("#storage-warning");
   if (unsaved) {
-    note.textContent = "Atenção: a última alteração não foi salva.";
+    note.textContent = "A copia rapida deste navegador esta cheia.";
     warning.hidden = false;
-    warning.textContent = "Libere espaço ou faça uma cópia de segurança antes de continuar.";
-  } else if (percent >= 95) {
-    note.textContent = "Armazenamento muito próximo da referência estimada.";
-    warning.hidden = false;
-    warning.textContent = "Faça um backup e evite adicionar conteúdo até liberar espaço.";
+    warning.textContent = "A copia rapida deste navegador falhou. Confira o estado da sincronizacao e faca um backup .json.";
   } else if (percent >= 85) {
-    note.textContent = "O armazenamento está ficando cheio.";
+    note.textContent = "Suas notas estao ocupando boa parte dos 500 MB.";
     warning.hidden = false;
-    warning.textContent = "Recomendamos fazer um backup.";
-  } else if (percent >= 70) {
-    note.textContent = "Atenção: o uso do armazenamento está elevado.";
-    warning.hidden = false;
-    warning.textContent = "Considere fazer um backup preventivo.";
+    warning.textContent = "Faca um backup .json e considere reduzir imagens embutidas.";
   } else {
-    note.textContent = "Estimativa do armazenamento deste navegador.";
+    note.textContent = logged
+      ? "Estimativa do espaco das suas notas no Supabase."
+      : "Entre para sincronizar e consultar o espaco na nuvem.";
     warning.hidden = true;
     warning.textContent = "";
   }
@@ -136,7 +133,7 @@ const save = () => {
       $("#st").textContent = "";
       updateStorageMeter(false);
     } catch (e) {
-      $("#st").textContent = "Armazenamento cheio";
+      $("#st").textContent = "Copia local cheia (notas no IndexedDB)";
       updateStorageMeter(true);
     }
     if (window.__veloraSaved) window.__veloraSaved();

@@ -2,17 +2,17 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Velora</title>
-<link rel="stylesheet" href="style.css?v=2"></head><body>
+<link rel="stylesheet" href="style.css?v=3"></head><body>
 <aside id="side">
   <div style="display:flex;gap:6px"><button id="q" title="Buscar (Ctrl+K)">🔍 Buscar <span class="kbd">Ctrl K</span></button><button id="sc" title="Recolher barra">«</button></div>
   <div style="display:flex;gap:6px"><button id="nn" style="flex:1">＋ Página</button><button id="th" title="Alternar modo escuro/claro">🌙</button></div>
   <div id="tr"></div>
   <div id="foot-actions"><button id="ex" title="Salvar tudo em um arquivo .json">💾 .json</button><button id="cloud" title="Backup no Google Drive">☁ Drive</button><button id="im" title="Importar um .json salvo">📂</button></div>
-  <section id="storage" aria-label="Uso do armazenamento local" title="Estimativa do espaço ocupado no armazenamento deste navegador">
-    <div class="storage-head"><span>Armazenamento</span><span id="storage-percent">Calculando…</span></div>
-    <div class="storage-track" role="progressbar" aria-label="Armazenamento local utilizado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
-    <div class="storage-details"><strong id="storage-used">—</strong><span id="storage-limit">de ~5 MiB</span></div>
-    <div id="storage-note">Estimativa do armazenamento deste navegador.</div>
+  <section id="storage" aria-label="Espaço das notas no Supabase" title="Tamanho das suas notas em relação aos 500 MB do Supabase">
+    <div class="storage-head"><span>Notas neste aparelho</span><span id="storage-percent">Calculando…</span></div>
+    <div class="storage-track" role="progressbar" aria-label="Espaço do Supabase utilizado pelas notas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
+    <div class="storage-details"><strong id="storage-used">—</strong><span id="storage-limit">de 500 MB no Supabase</span></div>
+    <div id="storage-note">Espaço das suas notas no Supabase.</div>
     <div id="storage-warning" role="status" aria-live="polite" hidden></div>
   </section>
 <div id="side-resize" title="Arraste para redimensionar"></div>
@@ -95,4 +95,4 @@
 <div id="toast" hidden></div>
 <div id="ov" hidden><div><b>Markdown da nota</b><textarea id="ta" readonly></textarea>
   <div style="display:flex;gap:6px;justify-content:flex-end"><button id="cp">Copiar</button><button id="dw">Baixar .md</button><button id="cl">Fechar</button></div></div></div>
-<script src="sync.js?v=2"></script><script src="app.js?v=2"></script></body></html>
+<script src="sync.js?v=3"></script><script src="app.js?v=3"></script></body></html>

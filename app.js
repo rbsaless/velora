@@ -36,6 +36,7 @@ S.items.forEach((i) => {
   i.t = "note";
   i.h = i.h || "";
   delete i.u;
+  if (i.up && typeof i.up != "number") delete i.up;
 });
 /* Migração única: antes, cada bloco de subpágina criava uma linha vazia extra. */
 if (!S.mig1) {
@@ -199,9 +200,8 @@ window.addEventListener("popstate", () => {
 
 /* ---------- sidebar ---------- */
 function row(i, d) {
-  const f = i.t == "folder",
-    k = S.items.some((x) => x.p == i.id && !x.del);
-  return `<div class="row${i.id == S.cur ? " on" : ""}" data-id="${i.id}" draggable="true" style="padding-left:${6 + d * 14}px"><span style="width:12px;flex:none;text-align:center;color:var(--m)"${k ? ' data-a="tg"' : ""}>${k ? (i.o ? "▾" : "▸") : ""}</span><span style="flex:none">${esc(i.ic || "📄")}</span><span class="nm" title="${esc(i.n)}">${esc(i.n)}</span><span class="acts">${f ? '<b data-a="nn" title="Nova nota aqui">＋</b><b data-a="nf" title="Subpasta">📁</b>' : '<b data-a="np" title="Nova subpágina">＋</b>'}<b data-a="rn" title="Renomear">✎</b><b data-a="del" title="Excluir">🗑</b></span></div>`;
+  const k = S.items.some((x) => x.p == i.id && !x.del);
+  return `<div class="row${i.id == S.cur ? " on" : ""}" data-id="${i.id}" draggable="true" style="padding-left:${6 + d * 14}px"><span style="width:12px;flex:none;text-align:center;color:var(--m)"${k ? ' data-a="tg"' : ""}>${k ? (i.o ? "▾" : "▸") : ""}</span><span style="flex:none">${esc(i.ic || "📄")}</span><span class="nm" title="${esc(i.n)}">${esc(i.n)}</span><span class="acts"><b data-a="np" title="Nova subpágina">＋</b><b data-a="menu" title="Opções">•••</b></span></div>`;
 }
 function kids(p, d) {
   return S.items
@@ -224,44 +224,23 @@ function makeSnippet(plainText, rawQuery) {
 }
 
 function render() {
-  const q = $("#q").value.toLowerCase().trim(),
-    tx = (h) => {
-      const d = document.createElement("div");
-      d.innerHTML = h;
-      return (d.textContent || "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
-    };
-  let h;
-  if (q) {
-    const matches = S.items.filter((i) => {
-      if (i.t != "note" || hid(i)) return false;
-      const titleHit = i.n.toLowerCase().includes(q);
-      const bodyText = tx(i.h);
-      return titleHit || bodyText.toLowerCase().includes(q);
-    });
-    h =
-      matches
-        .map((i) => {
-          const bodyText = tx(i.h);
-          const snippet = makeSnippet(bodyText, q);
-          const pStr = parentPath(i.id);
-          return `<div class="srow${i.id == S.cur ? " on" : ""}" data-id="${i.id}">
-            <div class="srow-top"><span>${esc(i.ic || "📄")}</span><span class="nm">${esc(i.n)}</span></div>
-            <div class="srow-path">${esc(pStr)}</div>
-            ${snippet ? `<div class="srow-snip">${snippet}</div>` : ""}
-          </div>`;
-        })
-        .join("") || '<div class="h">Nada encontrado</div>';
-  } else {
-    const fv = S.items.filter((i) => i.f && !hid(i));
-    h =
-      (fv.length
-        ? '<div class="h">⭐ Favoritos</div>' +
-          fv.map((i) => row(i, 0)).join("")
-        : "") +
-      '<div class="h">Pastas e notas</div>' +
-      kids(null, 0);
-  }
+  const trEl = $("#tr"),
+    keepScroll = trEl ? trEl.scrollTop : 0;
+  const fv = S.items.filter((i) => i.f && !hid(i));
+  const h =
+    (fv.length
+      ? '<div class="h">⭐ Favoritos</div>' + fv.map((i) => row(i, 0)).join("")
+      : "") +
+    '<div class="h">Pastas e notas</div>' +
+    kids(null, 0);
   $("#tr").innerHTML = h;
+  $("#tr").scrollTop = keepScroll;
+}
+function scrollRowIntoView(id) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`#tr .row[data-id="${id}"]`);
+    if (el) el.scrollIntoView({ block: "nearest" });
+  });
 }
 function mk(t, p) {
   const i = {
@@ -276,6 +255,7 @@ function mk(t, p) {
   if (p) get(p).o = 1;
   if (t == "note") {
     openNote(i.id, { selectTitle: true });
+    scrollRowIntoView(i.id);
   } else {
     save();
     render();
@@ -335,21 +315,20 @@ function del(id) {
   render();
   load();
 }
-const cf = (b, fn) => {
-  if (b.dataset.cf) {
-    fn();
-    return;
-  }
-  b.dataset.cf = 1;
-  const o = b.textContent;
-  b.textContent = "Confirmar?";
-  b.classList.add("cf");
-  setTimeout(() => {
-    delete b.dataset.cf;
-    b.textContent = o;
-    b.classList.remove("cf");
-  }, 2500);
-};
+/* Confirmação de exclusão em diálogo com o nome da página, vinculada ao ID:
+   nunca vaza para a próxima página (item 5). */
+function confirmDel(id) {
+  const i = get(id);
+  if (!i) return;
+  ask(
+    "Excluir “" + i.n + "”?",
+    "A página e as subpáginas dela serão excluídas. Isso não tem desfazer.",
+    [
+      ["Excluir", () => del(id)],
+      ["Cancelar"],
+    ],
+  );
+}
 $("#tr").onclick = (e) => {
   const a = e.target.closest("[data-a]"),
     r = e.target.closest(".row, .srow");
@@ -366,9 +345,21 @@ $("#tr").onclick = (e) => {
     i.o = !i.o;
     save();
     render();
-  } else if (k == "nf") mk("folder", id);
-  else if (k == "rn") ren(id);
-  else if (k == "del") cf(a, () => del(id));
+  } else if (k == "menu") {
+    pop(
+      a,
+      '<div class="it" data-c="rn">✎ Renomear</div><div class="it" data-c="np">＋ Nova subpágina</div><div class="it" data-c="del">🗑 Excluir</div>',
+      (c) => {
+        if (c == "rn") ren(id);
+        else if (c == "np") {
+          const ch = newSub(id);
+          get(id).h += pgb(ch);
+          go(ch.id);
+          scrollRowIntoView(ch.id);
+        } else if (c == "del") confirmDel(id);
+      },
+    );
+  }
   else if (i.t == "folder") {
     i.o = !i.o;
     save();
@@ -379,7 +370,6 @@ $("#tr").onclick = (e) => {
   }
 };
 $("#nn").onclick = () => mk("note", null);
-$("#q").oninput = render;
 const tgSide = () => {
   if (innerWidth <= 700) $("#side").classList.toggle("open");
   else {
@@ -429,8 +419,16 @@ function load() {
       (x) => x.p == i.id && !x.del && !ed.querySelector(`.pg[data-pg="${x.id}"]`),
     )
     .forEach((c) => ed.insertAdjacentHTML("beforeend", pgb(c)));
+  if (!ed.children.length) ed.innerHTML = "<p><br></p>";
   ensureTail(ed);
+  ensureBids();
   i.h = ed.innerHTML;
+  ed.classList.toggle(
+    "is-empty",
+    !ed.textContent.replace(/[\s\u200b]/g, "") &&
+      !ed.querySelector("img,table,hr,.pg,.cb"),
+  );
+  if (typeof clearSel == "function") clearSel();
   ed.querySelectorAll(".cb").forEach((b) => {
     const s = b.querySelector(".cl"),
       c = b.querySelector(".cc");
@@ -440,6 +438,13 @@ function load() {
     if (pr) hlPre(pr);
   });
   head();
+  if (typeof autoTitle == "function") autoTitle();
+  if (typeof updateToc == "function") updateToc();
+  if (typeof updateEdited == "function") updateEdited();
+  if (!histApplying) {
+    histLast = snap();
+    histGroup = "";
+  }
 }
 function head() {
   const i = get(S.cur);
@@ -451,24 +456,34 @@ function head() {
       a.unshift(q);
       q = get(q.p);
     }
-    $("#bc").innerHTML = a.length
-      ? a
-          .map((x) =>
-            x.t == "note"
-              ? `<a data-id="${x.id}" style="cursor:pointer;text-decoration:underline">${esc(x.n)}</a>`
-              : esc(x.n),
-          )
-          .join(" / ")
-      : "Raiz";
+    const parts = a.map(
+      (x) =>
+        `<a data-id="${x.id}" title="${esc(x.n)}">${esc(x.ic || "📄")} ${esc(x.n)}</a>`,
+    );
+    parts.push(
+      `<span class="bc-cur">${esc(i.ic || "📄")} ${esc(i.n)}</span>`,
+    );
+    $("#bc").innerHTML = parts.join('<span class="bc-sep">/</span>');
   }
   $("#fav").textContent = i.f ? "★" : "☆";
   $("#pi").textContent = i.ic || "📄";
 }
+function autoTitle() {
+  const t = $("#ti");
+  if (!t || t.tagName != "TEXTAREA") return;
+  t.style.height = "auto";
+  t.style.height = t.scrollHeight + "px";
+}
 $("#ti").oninput = (e) => {
   const i = get(S.cur);
+  e.target.value = e.target.value.replace(/\n/g, " ");
   i.n = e.target.value || "Sem título";
+  i.up = Date.now();
+  autoTitle();
   sv();
   render();
+  head();
+  histCommit("type");
 };
 /* Enter no título da página desce para o corpo (Correção 4) */
 $("#ti").onkeydown = (e) => {
@@ -511,7 +526,7 @@ $("#fav").onclick = () => {
   render();
   head();
 };
-$("#dl").onclick = (e) => cf(e.currentTarget, () => del(S.cur));
+$("#dl").onclick = () => confirmDel(S.cur);
 $("#mv").onclick = (e) => {
   const i = get(S.cur),
     f = [
@@ -644,8 +659,8 @@ const blk = (t) =>
     pre: () =>
       ex("insertHTML", cbk(esc(getSelection().toString() || "// código"))),
     hr: () => ex("insertHorizontalRule"),
-    undo: () => ex("undo"),
-    redo: () => ex("redo"),
+    undo: () => doUndo(),
+    redo: () => doRedo(),
     clr: () => ex("removeFormat"),
     l: () => ex("justifyLeft"),
     c: () => ex("justifyCenter"),
@@ -802,11 +817,6 @@ ed.onpaste = (e) => {
   }
 };
 ed.ondrop = (e) => {
-  if (drg) {
-    e.preventDefault();
-    dropB(e);
-    return;
-  }
   const f = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
   if (f) {
     e.preventDefault();
@@ -823,10 +833,171 @@ ed.addEventListener("change", (e) => {
     inp();
   }
 });
-function inp() {
+/* ---------- histórico granular (item 9) ----------
+   Pilhas transitórias em memória (fora do JSON): cada entrada é o estado
+   anterior da página (HTML + título + cursor por ID de bloco). Digitação é
+   agrupada em janelas de ~700 ms; operações estruturais viram entrada própria. */
+let histUndo = [],
+  histRedo = [],
+  histLast = null,
+  histLastPush = 0,
+  histGroup = "",
+  histApplying = false,
+  histForce = false,
+  composing = false;
+function ensureBids() {
+  const seen = new Set();
+  [...ed.children].forEach((el) => {
+    let b = el.dataset ? el.dataset.bid : null;
+    if (!b || seen.has(b)) {
+      b = uid();
+      if (el.dataset) el.dataset.bid = b;
+    }
+    seen.add(b);
+  });
+}
+function caretInfo() {
+  const s = getSelection();
+  if (!s.rangeCount || !ed.contains(s.anchorNode)) return null;
+  const blk = blockAt(s.anchorNode);
+  if (!blk) return null;
+  const r = document.createRange();
+  r.setStart(blk, 0);
+  r.setEnd(s.anchorNode, s.anchorOffset);
+  return {
+    bid: blk.dataset ? blk.dataset.bid : null,
+    idx: [...ed.children].indexOf(blk),
+    off: r.toString().length,
+  };
+}
+function snap() {
+  const i = get(S.cur);
+  return {
+    page: S.cur,
+    html: ed.innerHTML,
+    title: i ? i.n : "",
+    caret: caretInfo(),
+  };
+}
+function histCommit(kind) {
+  if (histApplying) return;
+  if (!histLast || histLast.page != S.cur) {
+    histLast = snap();
+    return;
+  }
+  const i = get(S.cur);
+  if (ed.innerHTML == histLast.html && (!i || i.n == histLast.title)) return;
+  const now = Date.now();
+  const grouped =
+    kind == "type" && histGroup == "type" && now - histLastPush < 700 && !histForce;
+  if (!grouped) {
+    histUndo.push(histLast);
+    if (histUndo.length > 200) histUndo.shift();
+    histRedo = [];
+    histLastPush = now;
+  }
+  histGroup = kind;
+  histForce = false;
+  histLast = snap();
+}
+function restoreCaret(c) {
+  if (!c) return;
+  const blk =
+    (c.bid && ed.querySelector(`[data-bid="${c.bid}"]`)) ||
+    ed.children[Math.min(c.idx, ed.children.length - 1)];
+  if (!blk) return;
+  ed.focus();
+  let left = c.off,
+    node = null,
+    off = 0;
+  const walk = (el) => {
+    for (const ch of el.childNodes) {
+      if (node) return;
+      if (ch.nodeType == 3) {
+        if (left <= ch.data.length) {
+          node = ch;
+          off = left;
+          return;
+        }
+        left -= ch.data.length;
+      } else if (ch.nodeType == 1) walk(ch);
+    }
+  };
+  walk(blk);
+  const r = document.createRange();
+  if (node) r.setStart(node, off);
+  else r.setStart(blk, 0);
+  r.collapse(true);
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+  sr = r.cloneRange();
+}
+function histRestore(target) {
+  histApplying = true;
+  try {
+    if (target.page != S.cur && get(target.page) && !hid(get(target.page))) {
+      S.cur = target.page;
+      syncUrl(S.cur, true);
+      render();
+      load();
+    }
+    ed.innerHTML = target.html;
+    const i = get(S.cur);
+    if (i && target.title) {
+      i.n = target.title;
+      $("#ti").value = target.title;
+      if ($("#ti").tagName == "TEXTAREA") autoTitle();
+    }
+    ensureBids();
+    inp();
+    render();
+    head();
+    restoreCaret(target.caret);
+    histLast = snap();
+    histGroup = "";
+  } finally {
+    histApplying = false;
+  }
+}
+function doUndo() {
+  if (!histUndo.length) return;
+  histRedo.push(snap());
+  histRestore(histUndo.pop());
+}
+function doRedo() {
+  if (!histRedo.length) return;
+  histUndo.push(snap());
+  histRestore(histRedo.pop());
+}
+ed.addEventListener("compositionstart", () => (composing = true));
+ed.addEventListener("compositionend", () => (composing = false));
+ed.addEventListener("beforeinput", (e) => {
+  if (e.inputType == "historyUndo") {
+    e.preventDefault();
+    doUndo();
+  } else if (e.inputType == "historyRedo") {
+    e.preventDefault();
+    doRedo();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k != "z" && k != "y") return;
+  const t = e.target;
+  const inEd = t == ed || (t.closest && t.closest("#ed"));
+  const inTitle = t == $("#ti");
+  if (!inEd && !inTitle) return;
+  e.preventDefault();
+  if (k == "y" || e.shiftKey) doRedo();
+  else doUndo();
+});
+function inp(kind) {
   const i = get(S.cur);
   if (i) {
     if (ed.innerHTML == "<br>") ed.innerHTML = "";
+    ensureBids();
     [...ed.childNodes].forEach((n) => {
       if (n.nodeType == 3 && n.textContent.trim()) {
         const p = document.createElement("p");
@@ -836,7 +1007,14 @@ function inp() {
       }
     });
     ensureTail(ed);
+    ensureBids();
+    if (i.h != ed.innerHTML && !histApplying) i.up = Date.now();
     i.h = ed.innerHTML;
+    ed.classList.toggle(
+      "is-empty",
+      !ed.textContent.replace(/[\s\u200b]/g, "") &&
+        !ed.querySelector("img,table,hr,.pg,.cb"),
+    );
     let ch = false;
     S.items.forEach((x) => {
       const has = ed.querySelector(`.pg[data-pg="${x.id}"]`);
@@ -854,12 +1032,20 @@ function inp() {
       render();
     }
     sv();
+    histCommit(kind || "op");
+    if (typeof updateToc == "function") updateToc();
+    if (typeof updateEdited == "function") updateEdited();
   }
   slash();
 }
 ed.oninput = (e) => {
-  shortcut(e);
-  inp();
+  const converted = shortcut(e);
+  const typing =
+    !converted &&
+    /^(insertText|deleteContentBackward|deleteContentForward|insertCompositionText)$/.test(
+      e.inputType || "",
+    );
+  inp(typing ? "type" : "op");
   hlSoon();
 };
 
@@ -1656,6 +1842,7 @@ function norm(a) {
       ic: i.ic ? String(i.ic).slice(0, 8) : "",
       f: !!i.f,
       o: i.o ? 1 : 0,
+      ...(typeof i.up == "number" ? { up: i.up } : {}),
     });
   }
   return a.length && !o.length ? null : o;
@@ -1816,23 +2003,30 @@ const setCaret = (el) => {
   };
 
 function shortcut(e) {
-  if (!/^[\s\u00a0]$/.test(e.data || "")) return;
+  if (composing || e.isComposing) return false;
+  if (/^(insertFromPaste|insertFromDrop|insertCompositionText)$/.test(e.inputType || ""))
+    return false;
+  if (!/^[\s\u00a0]$/.test(e.data || "")) return false;
   const s = getSelection(),
     n = s.anchorNode;
   if (
     !n ||
     n.nodeType != 3 ||
     n.previousSibling ||
-    n.parentElement.closest("pre,code,li,td,th")
+    n.parentElement.closest("pre,code,li,td,th,.todo,.callout,.tg,.cb")
   )
-    return;
+    return false;
   const k =
     MS[n.textContent.slice(0, s.anchorOffset).replace(/[\s\u00a0]+$/, "")];
-  if (!k) return;
+  if (!k) return false;
 
   const curBlk = blockAt(n);
-  if (!curBlk) return;
+  if (!curBlk || curBlk.className) return false;
+  /* O marcador precisa ser todo o conteúdo antes do cursor neste bloco. */
+  if (curBlk.firstChild && curBlk.firstChild != n && curBlk.firstChild.nodeType == 1)
+    return false;
 
+  histForce = true;
   n.textContent = n.textContent.slice(s.anchorOffset);
 
   if (k == "h1" || k == "h2" || k == "h3" || k == "quote") {
@@ -1854,7 +2048,7 @@ function shortcut(e) {
     s.addRange(r);
     sr = r.cloneRange();
     inp();
-    return;
+    return true;
   }
 
   if (k == "todo") {
@@ -1871,7 +2065,7 @@ function shortcut(e) {
     s.addRange(r);
     sr = r.cloneRange();
     inp();
-    return;
+    return true;
   }
 
   if (k == "hr") {
@@ -1886,29 +2080,60 @@ function shortcut(e) {
     s.addRange(r);
     sr = r.cloneRange();
     inp();
-    return;
+    return true;
   }
 
-  if (/^H[1-3]$/.test(curBlk.tagName)) {
-    const p = document.createElement("p");
-    p.innerHTML = curBlk.innerHTML || "<br>";
-    curBlk.replaceWith(p);
+  /* Conversões estruturais manuais, sempre NESTE bloco (item 1):
+     execCommand aqui convertia o bloco anterior em alguns casos. */
+  const restHtml = curBlk.innerHTML.trim();
+  const place = (el, sel) => {
+    curBlk.replaceWith(el);
     const r = document.createRange();
-    r.setStart(p, 0);
-    r.collapse(true);
+    if (sel) {
+      r.selectNodeContents(sel);
+      r.collapse(false);
+    } else {
+      r.setStart(el, 0);
+      r.collapse(true);
+    }
     s.removeAllRanges();
     s.addRange(r);
     sr = r.cloneRange();
-  } else {
-    const r = document.createRange();
-    r.setStart(n, 0);
-    r.collapse(true);
-    s.removeAllRanges();
-    s.addRange(r);
-    sr = r.cloneRange();
+    inp();
+    return true;
+  };
+  if (k == "ul" || k == "ol") {
+    const list = document.createElement(k);
+    const li = document.createElement("li");
+    li.innerHTML = restHtml || "<br>";
+    list.appendChild(li);
+    return place(list, li);
   }
-  A[k]();
-  inp();
+  if (k == "tog") {
+    const wrap = document.createElement("div");
+    wrap.innerHTML =
+      '<div class="tg"><div class="th"><span class="ar" contenteditable="false">▾</span><span></span></div><div class="tc">Conteúdo</div></div>';
+    const tg = wrap.firstElementChild;
+    tg.querySelector(".th span:last-child").innerHTML = restHtml || "Alternar";
+    return place(tg, tg.querySelector(".th span:last-child"));
+  }
+  if (k == "pre") {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = cbk(esc(curBlk.textContent.trim() || "// código"));
+    const cb = wrap.firstElementChild;
+    const after = wrap.children[1];
+    curBlk.replaceWith(cb, after);
+    const r = document.createRange();
+    r.selectNodeContents(cb.querySelector("pre"));
+    r.collapse(false);
+    s.removeAllRanges();
+    s.addRange(r);
+    sr = r.cloneRange();
+    inp();
+    return true;
+  }
+  histForce = false;
+  return false;
 }
 
 function tbar() {
@@ -2020,60 +2245,215 @@ bAdd.onclick = () => {
   inp();
 };
 
-dh.ondragstart = (e) => {
-  drg = gutter._b;
-  if (!drg) return;
-  drg.classList.add("dragging-blk");
-  e.dataTransfer.effectAllowed = "move";
-  e.dataTransfer.setData("text/plain", "velora-block");
-  try {
-    e.dataTransfer.setDragImage(drg, 16, 12);
-  } catch (err) {}
-};
-dh.ondragend = () => {
-  drg = null;
-  clr();
-};
-dh.onclick = () =>
-  pop(
-    dh,
-    '<div class="it" data-c="dup">Duplicar bloco</div><div class="it" data-c="rm">Excluir bloco</div>',
-    (c) => {
-      const b = gutter._b;
-      if (!b) return;
-      c == "dup" ? b.after(b.cloneNode(true)) : b.remove();
-      gutter.hidden = true;
-      inp();
-    },
-  );
-
-ed.ondragover = (e) => {
-  if (!drg) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = "move";
-  const b = blockAt(e.target) || findNearestBlock(e.clientY);
-  if (!b || b === drg || drg.contains(b)) return;
-  const r = b.getBoundingClientRect();
-  const zone = e.clientY < r.top + r.height / 2 ? "before" : "after";
-  if (drgTarget === b && drgZone === zone) return;
-  ed.querySelectorAll(".drop-before,.drop-after").forEach((x) =>
-    x.classList.remove("drop-before", "drop-after"),
-  );
-  drgTarget = b;
-  drgZone = zone;
-  b.classList.add(zone === "before" ? "drop-before" : "drop-after");
-};
-
-function dropB(e) {
-  const b = drgTarget || blockAt(e.target) || findNearestBlock(e.clientY);
-  const zone = drgZone;
-  if (b && drg && b !== drg && !drg.contains(b)) {
-    zone === "before" ? b.before(drg) : b.after(drg);
-  }
-  clr();
-  drg = null;
-  inp();
+/* Arrastar blocos com Pointer Events (item 2): fantasma seguindo o mouse,
+   linha-guia antes/depois, zona lateral para coluna e seleção múltipla. */
+let selBlks = new Set(),
+  lastSelBlk = null;
+function clearSel() {
+  selBlks.forEach((b) => b.classList && b.classList.remove("sel-blk"));
+  selBlks = new Set();
+  lastSelBlk = null;
 }
+function setSel(list) {
+  clearSel();
+  list.forEach((b) => {
+    selBlks.add(b);
+    b.classList.add("sel-blk");
+  });
+  if (list.length) lastSelBlk = list[list.length - 1];
+}
+function selInOrder() {
+  return [...ed.children].filter((b) => selBlks.has(b));
+}
+const guide = document.createElement("div");
+guide.id = "drop-guide";
+guide.hidden = true;
+document.body.appendChild(guide);
+
+dh.removeAttribute("draggable");
+dh.addEventListener("pointerdown", (e) => {
+  const b = gutter._b;
+  if (!b) return;
+  e.preventDefault();
+  const sx = e.clientX,
+    sy = e.clientY;
+  let moved = false,
+    ghost = null,
+    target = null,
+    zone = "after";
+  const dragSet = selBlks.has(b) && selBlks.size > 1 ? selInOrder() : [b];
+  dh.setPointerCapture(e.pointerId);
+
+  const cleanup = () => {
+    guide.hidden = true;
+    if (ghost) ghost.remove();
+    dragSet.forEach((x) => x.classList.remove("dragging-blk"));
+    drg = null;
+    drgTarget = null;
+  };
+  const onMove = (ev) => {
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+    if (!moved) {
+      moved = true;
+      drg = dragSet[0];
+      dragSet.forEach((x) => x.classList.add("dragging-blk"));
+      ghost = b.cloneNode(true);
+      ghost.classList.add("drag-ghost");
+      ghost.removeAttribute("data-bid");
+      const br = b.getBoundingClientRect();
+      ghost.style.width = br.width + "px";
+      if (dragSet.length > 1)
+        ghost.insertAdjacentHTML(
+          "beforeend",
+          `<span class="ghost-count">${dragSet.length} blocos</span>`,
+        );
+      document.body.appendChild(ghost);
+    }
+    ghost.style.left = ev.clientX + 14 + "px";
+    ghost.style.top = ev.clientY + 10 + "px";
+    const cand = findNearestBlock(ev.clientY);
+    if (!cand || dragSet.includes(cand)) {
+      target = null;
+      guide.hidden = true;
+      return;
+    }
+    target = cand;
+    const r = cand.getBoundingClientRect();
+    /* Coluna só com deslocamento horizontal claro: arrastar para cima/baixo
+       perto da margem esquerda não pode virar coluna sem querer. */
+    if (
+      ev.clientX - sx > 50 &&
+      ev.clientX > r.left + 8 &&
+      ev.clientX < r.left + r.width * 0.22
+    )
+      zone = "col-left";
+    else if (ev.clientX - sx > 70 && ev.clientX > r.right - r.width * 0.2)
+      zone = "col-right";
+    else zone = ev.clientY < r.top + r.height / 2 ? "before" : "after";
+    drgTarget = target;
+    drgZone = zone;
+    guide.hidden = false;
+    if (zone == "col-left" || zone == "col-right") {
+      guide.className = "vertical";
+      guide.style.left = (zone == "col-left" ? r.left - 7 : r.right + 5) + "px";
+      guide.style.top = r.top + "px";
+      guide.style.width = "2px";
+      guide.style.height = r.height + "px";
+    } else {
+      guide.className = "";
+      guide.style.left = r.left + "px";
+      guide.style.top = (zone == "before" ? r.top - 3 : r.bottom + 1) + "px";
+      guide.style.width = r.width + "px";
+      guide.style.height = "2px";
+    }
+  };
+  const onUp = (ev) => {
+    dh.removeEventListener("pointermove", onMove);
+    dh.removeEventListener("pointerup", onUp);
+    dh.removeEventListener("pointercancel", onUp);
+    if (!moved) {
+      /* Clique na alça: seleciona bloco(s). Segundo clique no único
+         selecionado abre o menu do bloco. */
+      if (e.shiftKey && lastSelBlk && ed.contains(lastSelBlk)) {
+        const kids = [...ed.children];
+        const a = kids.indexOf(lastSelBlk),
+          c = kids.indexOf(b);
+        setSel(kids.slice(Math.min(a, c), Math.max(a, c) + 1));
+      } else if (e.ctrlKey || e.metaKey) {
+        const cur = new Set(selBlks);
+        cur.has(b) ? cur.delete(b) : cur.add(b);
+        setSel([...ed.children].filter((x) => cur.has(x)));
+      } else if (selBlks.size == 1 && selBlks.has(b)) {
+        pop(
+          dh,
+          '<div class="it" data-c="dup">Duplicar bloco</div><div class="it" data-c="rm">Excluir bloco</div>',
+          (c) => {
+            if (c == "dup") {
+              const cl = b.cloneNode(true);
+              delete cl.dataset.bid;
+              b.after(cl);
+            } else b.remove();
+            clearSel();
+            gutter.hidden = true;
+            inp();
+          },
+        );
+        return;
+      } else setSel([b]);
+      if (document.activeElement) document.activeElement.blur();
+      return;
+    }
+    const t = target,
+      z = zone;
+    cleanup();
+    if (!t || dragSet.includes(t)) return;
+    histForce = true;
+    if (z == "col-left" || z == "col-right") {
+      const colNew = document.createElement("div");
+      colNew.className = "col";
+      dragSet.forEach((x) => colNew.appendChild(x));
+      if (t.classList.contains("cols")) {
+        z == "col-left" ? t.prepend(colNew) : t.appendChild(colNew);
+      } else {
+        const colsEl = document.createElement("div");
+        colsEl.className = "cols";
+        const colOld = document.createElement("div");
+        colOld.className = "col";
+        t.before(colsEl);
+        colOld.appendChild(t);
+        if (z == "col-left") colsEl.append(colNew, colOld);
+        else colsEl.append(colOld, colNew);
+      }
+    } else if (z == "before") {
+      dragSet.forEach((x) => t.before(x));
+    } else {
+      let ref = t;
+      dragSet.forEach((x) => {
+        ref.after(x);
+        ref = x;
+      });
+    }
+    setSel(dragSet.filter((x) => x.parentElement == ed));
+    inp();
+  };
+  dh.addEventListener("pointermove", onMove);
+  dh.addEventListener("pointerup", onUp);
+  dh.addEventListener("pointercancel", onUp);
+});
+document.addEventListener("keydown", (e) => {
+  if (!selBlks.size) return;
+  if (e.key == "Escape") {
+    clearSel();
+    return;
+  }
+  if (e.key != "Delete" && e.key != "Backspace") return;
+  const t = e.target;
+  if (
+    t == ed ||
+    t == $("#ti") ||
+    (t.closest && t.closest("input,textarea,select,#ed"))
+  )
+    return;
+  e.preventDefault();
+  const list = selInOrder();
+  ask(
+    "Excluir " + list.length + (list.length == 1 ? " bloco?" : " blocos?"),
+    "Os blocos selecionados serão removidos desta página.",
+    [
+      [
+        "Excluir",
+        () => {
+          histForce = true;
+          list.forEach((b) => b.remove());
+          clearSel();
+          inp();
+        },
+      ],
+      ["Cancelar"],
+    ],
+  );
+});
+
 ed.onclick = (e) => {
   const t = e.target,
     ln = t.closest && t.closest("a");
@@ -2206,33 +2586,43 @@ const zone = (r, e) => {
     document
       .querySelectorAll(".dbf,.daf,.din")
       .forEach((x) => x.classList.remove("dbf", "daf", "din"));
+let drDrop = null;
 $("#tr").ondragstart = (e) => {
   const r = e.target.closest && e.target.closest(".row");
   if (!r) return;
   dr = r.dataset.id;
+  drDrop = null;
   e.dataTransfer.setData("text/plain", dr);
   e.dataTransfer.effectAllowed = "move";
 };
 $("#tr").ondragover = (e) => {
   if (!dr) return;
-  const r = e.target.closest(".row");
-  if (r && (r.dataset.id == dr || isDesc(get(r.dataset.id), dr))) return;
   e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  const r = e.target.closest(".row");
   clrD();
-  if (r) r.classList.add({ b: "dbf", a: "daf", i: "din" }[zone(r, e)]);
+  if (!r || r.dataset.id == dr || isDesc(get(r.dataset.id), dr)) {
+    drDrop = null;
+    return;
+  }
+  const z = zone(r, e);
+  drDrop = { id: r.dataset.id, z };
+  r.classList.add({ b: "dbf", a: "daf", i: "din" }[z]);
 };
 $("#tr").ondrop = (e) => {
   if (!dr) return;
   e.preventDefault();
   clrD();
   const id = dr,
-    r = e.target.closest(".row"),
     i = get(id);
+  const stored = drDrop;
   dr = null;
-  if (r) {
-    const t = get(r.dataset.id);
-    if (t == i || isDesc(t, id)) return;
-    const z = zone(r, e);
+  drDrop = null;
+  const r = e.target.closest(".row");
+  const targetId = stored ? stored.id : r ? r.dataset.id : null;
+  const t = targetId ? get(targetId) : null;
+  if (t && t != i && !isDesc(t, id)) {
+    const z = stored ? stored.z : zone(r, e);
     S.items = S.items.filter((x) => x != i);
     if (z == "i") {
       i.p = t.id;
@@ -2243,18 +2633,20 @@ $("#tr").ondrop = (e) => {
       const k = S.items.indexOf(t);
       S.items.splice(z == "b" ? k : k + 1, 0, i);
     }
-  } else {
+  } else if (!t) {
     S.items = S.items.filter((x) => x != i);
     i.p = null;
     S.items.push(i);
-  }
+  } else return;
   save();
   render();
   head();
   if (S.cur) load();
+  scrollRowIntoView(id);
 };
 $("#tr").ondragend = () => {
   dr = null;
+  drDrop = null;
   clrD();
 };
 const EM =
@@ -2278,6 +2670,10 @@ $("#pi").onclick = (e) =>
 /* ---------- Escape fecha qualquer menu ou janela (Correção 7) ---------- */
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  if (!$("#search-ov").hidden) {
+    closeSearch();
+    return;
+  }
   if (!$("#pop").hidden) {
     $("#pop").hidden = true;
     return;
@@ -2523,6 +2919,228 @@ $("#ex").addEventListener("click", () => {
       .catch((e) => toast("Drive: " + e.message));
 });
 if (lsg("g_on")) gLoad().catch(() => {});
+
+
+/* ---------- Fase 2: busca modal, barra redimensionável, topo ---------- */
+function blockText(h) {
+  const t = document.createElement("template");
+  t.innerHTML = h || "";
+  t.content
+    .querySelectorAll(".ch,.ar,input,select,button,.pg,script,style")
+    .forEach((x) => x.remove());
+  return (t.content.textContent || "")
+    .replace(/\u200b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+let searchSel = 0,
+  searchList = [];
+function drawSearch() {
+  const q = $("#search-q").value.toLowerCase().trim();
+  const box = $("#search-res");
+  if (!q) {
+    searchList = S.items.filter((i) => !hid(i)).slice(0, 8);
+    box.innerHTML =
+      '<div class="h">Páginas</div>' +
+      searchList
+        .map(
+          (i, k) =>
+            `<div class="srow${k == searchSel ? " on" : ""}" data-id="${i.id}"><div class="srow-top"><span>${esc(i.ic || "📄")}</span><span class="nm">${esc(i.n)}</span></div><div class="srow-path">${esc(parentPath(i.id))}</div></div>`,
+        )
+        .join("");
+    return;
+  }
+  searchList = S.items.filter((i) => {
+    if (hid(i)) return false;
+    return (
+      i.n.toLowerCase().includes(q) ||
+      blockText(i.h).toLowerCase().includes(q)
+    );
+  });
+  searchSel = Math.min(searchSel, Math.max(0, searchList.length - 1));
+  box.innerHTML =
+    searchList
+      .map((i, k) => {
+        const snip = makeSnippet(blockText(i.h), q);
+        return `<div class="srow${k == searchSel ? " on" : ""}" data-id="${i.id}">
+          <div class="srow-top"><span>${esc(i.ic || "📄")}</span><span class="nm">${esc(i.n)}</span></div>
+          <div class="srow-path">${esc(parentPath(i.id))}</div>
+          ${snip ? `<div class="srow-snip">${snip}</div>` : ""}
+        </div>`;
+      })
+      .join("") || '<div class="h">Nada encontrado</div>';
+  const on = box.querySelector(".srow.on");
+  if (on) on.scrollIntoView({ block: "nearest" });
+}
+function openSearch() {
+  $("#search-ov").hidden = false;
+  searchSel = 0;
+  drawSearch();
+  const inpEl = $("#search-q");
+  inpEl.focus();
+  inpEl.select();
+}
+function closeSearch() {
+  $("#search-ov").hidden = true;
+}
+$("#q").onclick = openSearch;
+$("#search-q").oninput = () => {
+  searchSel = 0;
+  drawSearch();
+};
+$("#search-q").onkeydown = (e) => {
+  if (e.key == "ArrowDown" || e.key == "ArrowUp") {
+    e.preventDefault();
+    searchSel = Math.max(
+      0,
+      Math.min(
+        searchList.length - 1,
+        searchSel + (e.key == "ArrowDown" ? 1 : -1),
+      ),
+    );
+    drawSearch();
+  } else if (e.key == "Enter") {
+    e.preventDefault();
+    const i = searchList[searchSel];
+    if (i) {
+      closeSearch();
+      openNote(i.id);
+      scrollRowIntoView(i.id);
+    }
+  } else if (e.key == "Escape") {
+    e.preventDefault();
+    closeSearch();
+  }
+};
+$("#search-res").onclick = (e) => {
+  const r = e.target.closest(".srow");
+  if (!r) return;
+  closeSearch();
+  openNote(r.dataset.id);
+  scrollRowIntoView(r.dataset.id);
+};
+$("#search-ov").addEventListener("mousedown", (e) => {
+  if (e.target == $("#search-ov")) closeSearch();
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() == "k") {
+    e.preventDefault();
+    openSearch();
+  }
+});
+/* menu da página na barra superior */
+$("#pgmenu").onclick = (e) => {
+  pop(
+    e.currentTarget,
+    '<div class="it" data-c="wd">⇔ Largura da página</div><div class="it" data-c="md">⬇ Exportar .md</div><div class="it" data-c="mv">Mover para…</div><div class="it" data-c="dl">🗑 Excluir página</div>',
+    (c) => {
+      if (c == "dl") confirmDel(S.cur);
+      else if (c == "mv") moveMenu($("#pgmenu"));
+      else $("#" + c).click();
+    },
+  );
+};
+function moveMenu(anchor) {
+  const i = get(S.cur),
+    f = [
+      ["root", "📁 Raiz"],
+      ...S.items
+        .filter((x) => !isDesc(x, i.id) && !hid(x))
+        .map((x) => [x.id, (x.t == "folder" ? "📁 " : "📄 ") + path(x.id)]),
+    ];
+  pop(
+    anchor,
+    f.map((x) => `<div class="it" data-c="${x[0]}">${esc(x[1])}</div>`).join(""),
+    (c) => {
+      i.p = c == "root" ? null : c;
+      if (i.p) get(i.p).o = 1;
+      save();
+      render();
+      head();
+    },
+  );
+}
+$("#mv").onclick = (e) => moveMenu(e.currentTarget);
+/* barra lateral redimensionável */
+(function () {
+  const side = $("#side"),
+    handle = $("#side-resize");
+  try {
+    const w = parseInt(localStorage.getItem("velora-side-w") || "", 10);
+    if (w >= 220 && w <= 400)
+      document.documentElement.style.setProperty("--side-w", w + "px");
+  } catch (e) {}
+  if (!handle) return;
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const w = Math.max(220, Math.min(400, ev.clientX));
+      document.documentElement.style.setProperty("--side-w", w + "px");
+      handle._w = w;
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      if (handle._w)
+        try {
+          localStorage.setItem("velora-side-w", String(handle._w));
+        } catch (e) {}
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+  });
+})();
+/* "editado em" e sumário lateral */
+function updateEdited() {
+  const i = get(S.cur),
+    el = $("#edited");
+  if (!el) return;
+  el.textContent =
+    i && i.up
+      ? "Editado " +
+        new Date(i.up).toLocaleString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+}
+function updateToc() {
+  const toc = $("#toc");
+  if (!toc) return;
+  const hs = [...ed.querySelectorAll("h1,h2,h3")].filter((h) =>
+    h.textContent.trim(),
+  );
+  toc.hidden = hs.length < 3;
+  if (toc.hidden) return;
+  toc.innerHTML = hs
+    .map(
+      (h, k) =>
+        `<button class="toc-t toc-${h.tagName.toLowerCase()}" data-k="${k}" title="${esc(h.textContent.trim())}"></button>`,
+    )
+    .join("");
+  toc.onclick = (e) => {
+    const b = e.target.closest("[data-k]");
+    if (b) hs[+b.dataset.k].scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+}
+/* clique na área vazia da coluna foca/cria o primeiro bloco (item 8) */
+$("main").addEventListener("mousedown", (e) => {
+  if (e.target != $("main") && e.target != $("#head")) return;
+  const last = ed.lastElementChild;
+  if (!last) return;
+  e.preventDefault();
+  ed.focus();
+  const r = document.createRange();
+  r.selectNodeContents(last);
+  r.collapse(false);
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+  sr = r.cloneRange();
+});
 
 /* Inicialização respeitando hash na URL (Correção 6) */
 const initialUrlId = readUrlNoteId();

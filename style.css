@@ -1206,3 +1206,378 @@ th {
     transition: none;
   }
 }
+
+/* ---- Fase 1: gestos (arrastar, seleção, hover da barra) ---- */
+.acts {
+  display: flex;
+  visibility: hidden;
+  width: 44px;
+  justify-content: flex-end;
+}
+.row:hover .acts,
+.row:focus-within .acts {
+  visibility: visible;
+}
+.acts b {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+#dh {
+  touch-action: none;
+}
+#ed > .sel-blk {
+  background: color-mix(in srgb, var(--ac) 16%, transparent);
+  box-shadow: -3px 0 0 var(--ac);
+  border-radius: 4px;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.88;
+  background: var(--bg);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px #0006;
+  padding: 4px 8px;
+  margin: 0;
+}
+.ghost-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--ac);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+#drop-guide {
+  position: fixed;
+  z-index: 59;
+  background: var(--ac);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* ---- Fase 2: layout (topo, título, busca modal, barra) ---- */
+:root {
+  --side-w: 260px;
+}
+#side {
+  width: var(--side-w);
+  position: relative;
+}
+#side-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 5;
+}
+#side-resize:hover {
+  background: color-mix(in srgb, var(--ac) 35%, transparent);
+}
+#q {
+  flex: 1;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.kbd {
+  font-size: 11px;
+  color: var(--m);
+  border: 1px solid var(--b);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+#topbar {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  font-size: 14px;
+}
+body.wide #topbar {
+  max-width: none;
+}
+#bc {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--m);
+  font-size: 14px;
+  margin: 0;
+}
+#bc a {
+  cursor: pointer;
+  color: var(--m);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#bc a:hover {
+  color: var(--t);
+  background: var(--p2);
+  border-radius: 5px;
+}
+.bc-cur {
+  color: var(--t);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bc-sep {
+  opacity: 0.6;
+}
+#edited {
+  color: var(--m);
+  font-size: 12px;
+  flex: none;
+}
+#head {
+  width: 100%;
+  max-width: 700px;
+  margin: 18px auto 0;
+  flex: none;
+}
+body.wide #head {
+  max-width: none;
+}
+#pi {
+  font-size: 72px;
+  line-height: 1.1;
+  padding: 0 4px;
+  display: block;
+}
+#ti {
+  width: 100%;
+  background: none;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--t);
+  padding: 4px 0;
+  font-family: inherit;
+  overflow-wrap: anywhere;
+}
+#top,
+#bc,
+#ed {
+  max-width: 700px;
+}
+body.wide #ed {
+  max-width: none;
+}
+#ed.is-empty > p:only-child:before {
+  content: "Digite “/” para blocos";
+  color: var(--m);
+  pointer-events: none;
+}
+#search-ov {
+  position: fixed;
+  inset: 0;
+  background: #0008;
+  z-index: 45;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10vh;
+}
+#search-box {
+  width: min(700px, 94vw);
+  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--b);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px #0007;
+  overflow: hidden;
+}
+#search-q {
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--t);
+  font-size: 17px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--b);
+}
+#search-res {
+  overflow: auto;
+  padding: 8px;
+}
+#search-res .srow {
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+#search-res .srow.on {
+  background: var(--p2);
+}
+#toc {
+  position: fixed;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  z-index: 15;
+}
+.toc-t {
+  width: 18px;
+  height: 3px;
+  padding: 0;
+  border-radius: 2px;
+  background: var(--b);
+}
+.toc-t:hover {
+  background: var(--ac);
+}
+.toc-h2 {
+  width: 13px;
+}
+.toc-h3 {
+  width: 9px;
+}
+@media (max-width: 700px) {
+  #side {
+    width: min(84vw, 320px);
+  }
+  #side-resize {
+    display: none;
+  }
+  #pi {
+    font-size: 52px;
+  }
+  #ti {
+    font-size: 32px;
+  }
+  #edited {
+    display: none;
+  }
+}
+
+/* ---- Fase 3: polimento (rodapé, formas, transições) ---- */
+#foot-actions {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+#foot-actions button {
+  flex: 1;
+  height: 32px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#foot-actions #im {
+  flex: none;
+  width: 36px;
+}
+#storage {
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+}
+.storage-head {
+  margin-bottom: 4px;
+  font-weight: 400;
+  color: var(--m);
+}
+.storage-track {
+  height: 4px;
+}
+.storage-details {
+  margin-top: 3px;
+  color: var(--m);
+}
+#storage-note {
+  display: none;
+}
+#nn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--m);
+  text-align: left;
+}
+#nn:hover {
+  background: var(--p2);
+  color: var(--t);
+}
+#side > div > button,
+#cloud {
+  border-color: transparent;
+  border-radius: 7px;
+}
+#side input {
+  border-radius: 7px;
+}
+button,
+select {
+  border-radius: 7px;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    opacity 0.12s;
+}
+.row,
+.srow,
+.it,
+.sl-it {
+  border-radius: 6px;
+  transition: background 0.12s;
+}
+#pop,
+#sl,
+#tb,
+#tt {
+  border-radius: 12px;
+  box-shadow: 0 10px 32px #0004;
+}
+#ov > div,
+#ov2 > div,
+#ov3 > div {
+  border-radius: 12px;
+}
+.callout {
+  border: 0;
+  border-radius: 8px;
+}
+#ed .cb {
+  border-radius: 8px;
+}
+.pg {
+  border-radius: 6px;
+}
+#ed > * {
+  transition:
+    margin-top 0.12s ease,
+    margin-bottom 0.12s ease,
+    opacity 0.12s ease,
+    background 0.12s ease;
+}
+#gutter {
+  transition: opacity 0.12s;
+}

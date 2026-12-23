@@ -4,11 +4,10 @@
 <title>Velora</title>
 <link rel="stylesheet" href="style.css"></head><body>
 <aside id="side">
-  <div style="display:flex;gap:6px"><input id="q" placeholder="🔍 Buscar notas…"><button id="sc" title="Recolher barra">«</button></div>
+  <div style="display:flex;gap:6px"><button id="q" title="Buscar (Ctrl+K)">🔍 Buscar <span class="kbd">Ctrl K</span></button><button id="sc" title="Recolher barra">«</button></div>
   <div style="display:flex;gap:6px"><button id="nn" style="flex:1">＋ Página</button><button id="th" title="Alternar modo escuro/claro">🌙</button></div>
   <div id="tr"></div>
-  <div style="display:flex;gap:6px"><button id="ex" style="flex:1" title="Salvar tudo em um arquivo .json">💾 Salvar .json</button><button id="im" style="flex:1" title="Importar um .json salvo">📂 Importar</button></div>
-  <button id="cloud" title="Backup no Google Drive">☁ Nuvem (Google Drive)</button>
+  <div id="foot-actions"><button id="ex" title="Salvar tudo em um arquivo .json">💾 Salvar .json</button><button id="cloud" title="Backup no Google Drive">☁ Nuvem</button><button id="im" title="Importar um .json salvo">📂</button></div>
   <section id="storage" aria-label="Uso do armazenamento local" title="Estimativa do espaço ocupado no armazenamento deste navegador">
     <div class="storage-head"><span>Armazenamento</span><span id="storage-percent">Calculando…</span></div>
     <div class="storage-track" role="progressbar" aria-label="Armazenamento local utilizado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
@@ -16,13 +15,15 @@
     <div id="storage-note">Estimativa do armazenamento deste navegador.</div>
     <div id="storage-warning" role="status" aria-live="polite" hidden></div>
   </section>
+<div id="side-resize" title="Arraste para redimensionar"></div>
 </aside>
 <main>
   <div class="empty" id="empty" hidden>Nenhuma nota. Crie uma à esquerda. <button id="hb2">☰ Abrir barra</button></div>
   <div id="main" style="display:contents">
-    <div id="top"><button id="hb">☰</button><button id="pi" title="Mudar ícone">📄</button><input id="ti" placeholder="Sem título"><span id="st" style="color:#f66"></span>
-      <button id="wd" title="Largura da página: centralizada ou total">⇔ Largura</button><button id="fav">☆</button><button id="md">⬇ .md</button><button id="mv">Mover</button><button id="dl">🗑</button></div>
-    <div id="bc"></div>
+    <div id="topbar"><button id="hb">☰</button><nav id="bc" aria-label="Caminho da página"></nav><span id="edited"></span><span id="st" style="color:#f66"></span>
+      <button id="fav" title="Favoritar">☆</button><button id="pgmenu" title="Opções da página">•••</button></div>
+    <div id="head"><button id="pi" title="Mudar ícone">📄</button><textarea id="ti" rows="1" placeholder="Sem título"></textarea></div>
+    <div id="pgacts" hidden><button id="wd">⇔ Largura</button><button id="md">⬇ .md</button><button id="mv">Mover</button><button id="dl">🗑 Excluir</button></div>
     <div id="tb">
       <div class="tb-main">
         <button data-a="h1" title="Título 1">H1</button>
@@ -51,6 +52,8 @@
     <div id="ed" contenteditable="true" spellcheck="true"></div>
   </div>
 </main>
+<div id="search-ov" hidden><div id="search-box"><input id="search-q" placeholder="Buscar páginas e conteúdo…"><div id="search-res"></div></div></div>
+<div id="toc" hidden></div>
 <div id="pop" hidden></div>
 <div id="sl" hidden></div>
 <div id="gutter" hidden>

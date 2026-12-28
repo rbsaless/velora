@@ -178,6 +178,23 @@
       return "pull";
     return "conflict";
   }
+  /* Vigia entre aparelhos, decisão pura e testável: só vale sincronizar
+     quando o banco avançou além da revisão conhecida neste aparelho.
+     Conflito já mostrado (mesma revisão) e versão nova já esperando o
+     fim da digitação não redisparam; revisão além deles, sim. */
+  function watcherShouldSync(o) {
+    o = o || {};
+    if (!o.hasSession || !o.online || !o.visible) return false;
+    if (o.syncing || o.conflict || o.editing) return false;
+    var remote = Number(o.remoteRevision) || 0;
+    var known = Number(o.knownRevision) || 0;
+    if (remote <= known) return false;
+    var pending = Number(o.pendingRevision) || 0;
+    if (pending && remote <= pending) return false;
+    var conflictRev = Number(o.conflictRevision) || 0;
+    if (conflictRev && remote <= conflictRev) return false;
+    return true;
+  }
 
   function authErrorMessage(params) {
     var code = String(params.get("error_code") || "");
@@ -361,6 +378,14 @@
     );
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
+  /* Vigia: consulta enxuta, só a revisão, sem baixar as notas inteiras. */
+  async function fetchRevision(session) {
+    var rows = await request(
+      restUrl("?select=revision,updated_at&limit=1"),
+      { headers: headers(session) }
+    );
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
   function revisionConflictError() {
     var err = new Error("O banco mudou durante a gravação; nada foi sobrescrito.");
     err.code = "revision-conflict";
@@ -435,12 +460,14 @@
     loginGitHub: loginGitHub,
     logout: logout,
     fetchRemote: fetchRemote,
+    fetchRevision: fetchRevision,
     pushRemote: pushRemote,
     getMeta: getMeta,
     setMeta: setMeta,
     hashState: hashState,
     isSampleState: isSampleState,
     decideSync: decideSync,
+    watcherShouldSync: watcherShouldSync,
     isValidEmail: isValidEmail,
     SESSION_KEY: SESSION_KEY,
     META_KEY: META_KEY,

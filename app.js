@@ -3306,7 +3306,18 @@ let sbBusy = false,
   sbConflict = false,
   sbTimer = null,
   sbLastTry = 0,
-  sbPendingRemote = null;
+  sbPendingRemote = null,
+  sbWatching = false,
+  sbConflictRevision = 0;
+/* Digitando em qualquer campo (editor, título, busca, texto longo):
+   baixar da nuvem redesenha a tela e apagaria texto ainda não salvo. */
+function sbTyping() {
+  const a = document.activeElement;
+  if (!a || a === document.body) return false;
+  if (ed && (a === ed || ed.contains(a))) return true;
+  const tag = (a.tagName || "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!a.isContentEditable;
+}
 const sbBtn = $("#sb");
 function sbStatus(kind, label, detail) {
   if (sbBtn) {
@@ -3390,6 +3401,7 @@ async function sbBackupLoser(state, origem) {
 }
 function sbShowConflict(session, row) {
   sbConflict = true;
+  sbConflictRevision = row.revision || 0;
   sbStatus("err", "Conflito", "Este aparelho e a nuvem mudaram. Escolha qual versão fica; a outra vai para um backup local.");
   const alive = (st) => (st.items || []).filter((i) => !i.del).length;
   const blocks = (st) => (st.items || []).reduce((n, i) => n + ((i.h || "").match(/<(p|div|h[1-6]|li|table|hr|blockquote|pre)[ >]/g) || []).length, 0);
@@ -3462,7 +3474,7 @@ async function syncNow(manual) {
       sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + ".");
       if (manual) toast("Tudo sincronizado ✓");
     } else if (action === "pull") {
-      if (document.activeElement === ed && ed.contains(document.activeElement)) {
+      if (sbTyping()) {
         sbPendingRemote = row;
         sbStatus("busy", "Nova versão na nuvem", "Há uma versão nova na nuvem. Ela entra quando você sair do editor ou clicar em Sincronizar agora.");
       } else if (applyState(row.state, true)) {
@@ -3495,6 +3507,44 @@ async function syncNow(manual) {
     sbBusy = false;
   }
 }
+/* Vigia entre aparelhos: a cada ~12s, com login, internet e aba visível,
+   pergunta só o número da versão no banco. Se outro aparelho avançou,
+   dispara a sincronização normal, que decide baixar ou conflito pelas
+   regras de sempre. Nunca baixa por cima de digitação nem de edição
+   local; falha de rede degrada em silêncio até o próximo ciclo. */
+async function watchTick() {
+  if (!VS || !VS.isConfigured() || sbWatching) return;
+  if (!navigator.onLine || document.hidden) return;
+  if (sbBusy || sbConflict || sbTyping()) return;
+  if (!VS.getSession()) return;
+  sbWatching = true;
+  try {
+    const session = await VS.currentSession();
+    if (!session) return;
+    const row = await VS.fetchRevision(session);
+    if (!row) return;
+    const meta = VS.getMeta();
+    const should = VS.watcherShouldSync({
+      hasSession: true,
+      online: navigator.onLine,
+      visible: !document.hidden,
+      syncing: sbBusy,
+      conflict: sbConflict,
+      editing: sbTyping(),
+      knownRevision: meta.revision || 0,
+      remoteRevision: row.revision || 0,
+      pendingRevision: sbPendingRemote ? sbPendingRemote.revision || 0 : 0,
+      conflictRevision: sbConflictRevision,
+    });
+    if (should) await syncNow(false);
+  } catch (e) {
+    /* Silêncio: sem internet, sessão vencida ou banco fora do ar não
+       podem quebrar o app nem assustar com erro a cada ciclo. */
+  } finally {
+    sbWatching = false;
+  }
+}
+setInterval(() => { watchTick(); }, 12000);
 window.__veloraSaved = () => {
   sbEditedAfterBoot = true;
   idbSaveSoon();
@@ -3534,7 +3584,9 @@ $("#sout").onclick = async () => {
   $("#smsg").textContent = "";
 };
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && Date.now() - sbLastTry > 15000) {
+  if (document.visibilityState !== "visible") return;
+  watchTick();
+  if (Date.now() - sbLastTry > 15000) {
     sbLastTry = Date.now();
     syncNow(false);
   }
@@ -3546,16 +3598,20 @@ try {
   bc.onmessage = () => { if (Date.now() - sbLastTry > 3000) { sbLastTry = Date.now(); syncNow(false); } };
   window.__veloraBc = bc;
 } catch (e) {}
-ed.addEventListener("focusout", () => {
+document.addEventListener("focusout", () => {
   if (!sbPendingRemote) return;
-  const row = sbPendingRemote;
-  sbPendingRemote = null;
-  if (VS.hashState(S) === (VS.getMeta().hash || "")) {
-    if (applyState(row.state, true)) {
-      VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
-      sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
-    }
-  } else syncNow(false);
+  /* Espera o foco assentar: sair de um campo para outro ainda é digitar. */
+  setTimeout(() => {
+    if (!sbPendingRemote || sbTyping()) return;
+    const row = sbPendingRemote;
+    sbPendingRemote = null;
+    if (VS.hashState(S) === (VS.getMeta().hash || "")) {
+      if (applyState(row.state, true)) {
+        VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
+        sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
+      }
+    } else syncNow(false);
+  }, 0);
 });
 /* Boot: volta do login, cópia grande do IndexedDB e primeira sincronização. */
 (async () => {

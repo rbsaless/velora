@@ -2,28 +2,69 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Velora</title>
-<link rel="stylesheet" href="style.css?v=5"></head><body>
-<aside id="side">
-  <div style="display:flex;gap:6px"><button id="q" title="Buscar (Ctrl+K)">🔍 Buscar <span class="kbd">Ctrl K</span></button><button id="sc" title="Recolher barra">«</button></div>
-  <div style="display:flex;gap:6px"><button id="nn" style="flex:1">＋ Página</button><button id="th" title="Alternar modo escuro/claro">🌙</button></div>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=1">
+<meta name="theme-color" content="#171329">
+<link rel="stylesheet" href="style.css?v=7"></head><body>
+<svg class="svg-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.8-.6-1.3-.6-2.1 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="16.5" cy="10.5" r="1" fill="currentColor"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18Z"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 20h16"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.8z"/></symbol>
+<symbol id="i-width" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 5-5m-5 5-5-5"/><path d="M4 20h16"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 6-6"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3Z"/></symbol>
+<symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></symbol>
+<symbol id="i-columns" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M12 12v6M9 15h6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 5 4 4-4 4"/><path d="M20 9h-9a7 7 0 0 0 0 14h3"/></symbol>
+<symbol id="i-align-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h16"/></symbol>
+<symbol id="i-align-center" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M4 18h16"/></symbol>
+<symbol id="i-align-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M10 12h10M4 18h16"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h6V7H5zM13 17h6V7h-6z"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3 9 6m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/></symbol>
+<symbol id="i-star-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.8z"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></symbol>
+</defs></svg>
+<aside id="side" aria-label="Barra lateral">
+  <div class="brand"><img class="brand-logo" src="assets/logo-velora.svg?v=1" alt=""><span class="brand-name">Velora</span><button id="sc" class="icon-btn" title="Recolher barra" aria-label="Recolher barra"><svg class="ic" aria-hidden="true"><use href="#i-panel"></use></svg></button></div>
+  <div class="side-actions"><button id="q" title="Buscar (Ctrl+K)" aria-label="Buscar páginas e conteúdo"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><span>Buscar</span><span class="kbd">Ctrl K</span></button></div>
+  <div class="side-actions"><button id="nn" style="flex:1" title="Criar nova página" aria-label="Criar nova página"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg><span>Página</span></button><button id="th" class="icon-btn" title="Tema" aria-label="Escolher tema"><svg class="ic" aria-hidden="true"><use href="#i-palette"></use></svg></button></div>
   <div id="tr"></div>
-  <div id="foot-actions"><button id="ex" title="Salvar tudo em um arquivo .json">💾 .json</button><button id="cloud" title="Backup no Google Drive">☁ Drive</button><button id="im" title="Importar um .json salvo">📂</button></div>
-  <section id="storage" aria-label="Espaço das notas no Supabase" title="Tamanho das suas notas em relação aos 500 MB do Supabase">
-    <div class="storage-head"><span>Notas neste aparelho</span><span id="storage-percent">Calculando…</span></div>
-    <div class="storage-track" role="progressbar" aria-label="Espaço do Supabase utilizado pelas notas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
-    <div class="storage-details"><strong id="storage-used">—</strong><span id="storage-limit">de 500 MB no Supabase</span></div>
-    <div id="storage-note">Espaço das suas notas no Supabase.</div>
-    <div id="storage-warning" role="status" aria-live="polite" hidden></div>
-  </section>
+  <div id="foot-actions"><button id="ex" class="icon-btn" title="Salvar tudo em um arquivo .json" aria-label="Salvar backup em arquivo JSON"><svg class="ic" aria-hidden="true"><use href="#i-save"></use></svg></button><button id="cloud" class="icon-btn" title="Backup no Google Drive" aria-label="Abrir backup no Google Drive"><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg></button><button id="im" class="icon-btn" title="Importar um .json salvo" aria-label="Importar backup JSON"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg></button></div>
 <div id="side-resize" title="Arraste para redimensionar"></div>
 </aside>
+<div id="side-scrim" hidden></div>
 <main>
-  <div class="empty" id="empty" hidden>Nenhuma nota. Crie uma à esquerda. <button id="hb2">☰ Abrir barra</button></div>
+  <div class="empty" id="empty" hidden><img class="empty-logo" src="assets/logo-velora.svg?v=1" alt=""><strong>Nenhuma nota por aqui.</strong><span>Crie uma página para começar.</span><button id="hb2"><svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg> Abrir barra</button></div>
   <div id="main" style="display:contents">
-    <div id="topbar"><button id="hb">☰</button><nav id="bc" aria-label="Caminho da página"></nav><span id="edited"></span><span id="st" style="color:#f66"></span>
-      <button id="sb" title="Sincronização automática entre aparelhos (Supabase)"><span class="dot"></span>Entrar</button><button id="fav" title="Favoritar">☆</button><button id="pgmenu" title="Opções da página">•••</button></div>
-    <div id="head"><button id="pi" title="Mudar ícone">📄</button><textarea id="ti" rows="1" placeholder="Sem título"></textarea></div>
-    <div id="pgacts" hidden><button id="wd">⇔ Largura</button><button id="md">⬇ .md</button><button id="mv">Mover</button><button id="dl">🗑 Excluir</button></div>
+    <div id="topbar"><button id="hb" class="icon-btn" title="Abrir barra lateral" aria-label="Abrir barra lateral"><svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg></button><nav id="bc" aria-label="Caminho da página"></nav><span id="edited"></span><span id="st" style="color:#f66"></span>
+      <button id="sb" title="Sincronização automática entre aparelhos (Supabase)"><span class="dot"></span>Entrar</button><button id="fav" class="icon-btn" title="Favoritar" aria-label="Favoritar página" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg></button><button id="pgmenu" class="icon-btn" title="Opções da página" aria-label="Opções da página"><svg class="ic" aria-hidden="true"><use href="#i-dots"></use></svg></button></div>
+    <div id="cover" aria-hidden="true"><img src="assets/logo-velora.svg?v=1" alt=""></div>
+    <div id="head"><button id="pi" title="Mudar ícone" aria-label="Mudar ícone da página">📄</button><textarea id="ti" rows="1" placeholder="Sem título"></textarea></div>
+    <div id="pgacts" hidden><button id="wd"><svg class="ic" aria-hidden="true"><use href="#i-width"></use></svg> Largura</button><button id="cover-toggle"><svg class="ic" aria-hidden="true"><use href="#i-image"></use></svg> Capa</button><button id="md"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> .md</button><button id="mv"><svg class="ic" aria-hidden="true"><use href="#i-move"></use></svg> Mover</button><button id="dl"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg> Excluir</button></div>
     <div id="tb">
       <div class="tb-main">
         <button data-a="h1" title="Título 1">H1</button>
@@ -38,13 +79,13 @@
         <i></i>
         <button data-a="fc" title="Cor do texto"><u style="text-decoration-color:#f55">A</u></button>
         <button data-a="bg" title="Cor de destaque" style="background:rgba(255,212,59,.38)">A</button>
-        <button data-a="link" title="Link">🔗</button>
-        <button id="tb-more-btn" type="button" title="Mais opções">•••</button>
+        <button data-a="link" title="Link" aria-label="Inserir link"><svg class="ic" aria-hidden="true"><use href="#i-link"></use></svg></button>
+        <button id="tb-more-btn" type="button" title="Mais opções" aria-label="Mais opções de formatação"><svg class="ic" aria-hidden="true"><use href="#i-dots"></use></svg></button>
       </div>
       <div id="tb-more" hidden>
-        <button data-a="ul">• Lista</button><button data-a="ol">1. Lista</button><button data-a="todo">☑ Tarefa</button><button data-a="quote">❝</button><button data-a="call">💡</button><button data-a="pre">{ }</button><button data-a="hr">—</button><button data-a="img">🖼</button><button data-a="tab" title="Tabela">▦</button><button data-a="col2" title="Colunas">▥</button><button data-a="tog" title="Bloco recolhível">▸</button><button data-a="pg" title="Nova subpágina">📄＋</button><i></i>
-        <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button><button data-a="clr" title="Limpar formatação">Tx</button><i></i>
-        <button data-a="l" title="Alinhar à esquerda">⇤</button><button data-a="c" title="Centralizar">↔</button><button data-a="r" title="Alinhar à direita">⇥</button><i></i>
+        <button data-a="ul"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg> Lista</button><button data-a="ol">1. Lista</button><button data-a="todo"><svg class="ic" aria-hidden="true"><use href="#i-check-square"></use></svg> Tarefa</button><button data-a="quote" title="Citação" aria-label="Citação"><svg class="ic" aria-hidden="true"><use href="#i-quote"></use></svg></button><button data-a="call" title="Destaque" aria-label="Destaque"><svg class="ic" aria-hidden="true"><use href="#i-bulb"></use></svg></button><button data-a="pre" title="Código" aria-label="Bloco de código"><svg class="ic" aria-hidden="true"><use href="#i-code"></use></svg></button><button data-a="hr">—</button><button data-a="img" title="Imagem" aria-label="Inserir imagem"><svg class="ic" aria-hidden="true"><use href="#i-image"></use></svg></button><button data-a="tab" title="Tabela" aria-label="Inserir tabela"><svg class="ic" aria-hidden="true"><use href="#i-table"></use></svg></button><button data-a="col2" title="Colunas" aria-label="Inserir colunas"><svg class="ic" aria-hidden="true"><use href="#i-columns"></use></svg></button><button data-a="tog" title="Bloco recolhível" aria-label="Bloco recolhível"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button><button data-a="pg" title="Nova subpágina" aria-label="Nova subpágina"><svg class="ic" aria-hidden="true"><use href="#i-file-plus"></use></svg></button><i></i>
+        <button data-a="undo" title="Desfazer" aria-label="Desfazer"><svg class="ic" aria-hidden="true"><use href="#i-undo"></use></svg></button><button data-a="redo" title="Refazer" aria-label="Refazer"><svg class="ic" aria-hidden="true"><use href="#i-redo"></use></svg></button><button data-a="clr" title="Limpar formatação">Tx</button><i></i>
+        <button data-a="l" title="Alinhar à esquerda" aria-label="Alinhar à esquerda"><svg class="ic" aria-hidden="true"><use href="#i-align-left"></use></svg></button><button data-a="c" title="Centralizar" aria-label="Centralizar"><svg class="ic" aria-hidden="true"><use href="#i-align-center"></use></svg></button><button data-a="r" title="Alinhar à direita" aria-label="Alinhar à direita"><svg class="ic" aria-hidden="true"><use href="#i-align-right"></use></svg></button><i></i>
         <select id="ff"><option value="">Fonte</option><option value="Inter,system-ui,sans-serif">Padrão</option><option value="Georgia,serif">Serif</option><option value="ui-monospace,Consolas,monospace">Mono</option><option value="cursive">Cursiva</option></select>
         <select id="fs"><option value="">Tamanho</option><option value="2">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="6">Enorme</option></select>
       </div>
@@ -57,18 +98,18 @@
 <div id="pop" hidden></div>
 <div id="sl" hidden></div>
 <div id="gutter" hidden>
-  <button id="b-add" type="button" title="Inserir bloco abaixo">＋</button>
-  <div id="dh" draggable="true" title="Arraste para mover · clique seleciona · arraste na margem esquerda para selecionar vários blocos">⋮⋮</div>
+  <button id="b-add" type="button" title="Inserir bloco abaixo" aria-label="Inserir bloco abaixo"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+  <div id="dh" draggable="true" title="Arraste para mover · clique seleciona · arraste na margem esquerda para selecionar vários blocos"><svg class="ic" aria-hidden="true"><use href="#i-grip"></use></svg></div>
 </div>
-<div id="tt" hidden><button data-t="ar">+ linha</button><button data-t="ac">+ coluna</button><button data-t="dr">− linha</button><button data-t="dc">− coluna</button><button data-t="dt">🗑 tabela</button></div>
+<div id="tt" hidden><button data-t="ar">+ linha</button><button data-t="ac">+ coluna</button><button data-t="dr">− linha</button><button data-t="dc">− coluna</button><button data-t="dt"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg> tabela</button></div>
 <input type="file" id="file" accept="image/*" hidden><input type="file" id="jf" accept=".json,application/json" hidden>
 <div id="ov2" hidden><div><b id="ovt"></b><p id="ovp" style="margin:0;color:var(--m)"></p><div id="ovb" style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap"></div></div></div><div id="ov3" hidden><div>
- <b style="font-size:20px">☁ Nuvem (Google Drive)</b>
+ <b class="modal-title"><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg> Nuvem (Google Drive)</b>
  <p style="margin:0;color:var(--m)">Seu backup fica numa pasta escondida do app no <b>seu</b> Google Drive. Só a sua conta Google consegue ler. Em outro aparelho: abra o app, entre com a mesma conta e clique em <b>Restaurar da nuvem</b>.</p>
  <b id="cst"></b>
  <span style="color:var(--m)">ID do cliente (Client ID) do Google</span>
  <div style="display:flex;gap:8px"><input id="cid" placeholder="123456-abc.apps.googleusercontent.com"><button id="cidb" class="bd">Guardar ID</button></div>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="csv">☁ Salvar agora</button><button class="bd" id="crs">⬇ Restaurar da nuvem</button><button class="bd" id="cdc">Desconectar</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="csv"><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg> Salvar agora</button><button class="bd" id="crs"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Restaurar da nuvem</button><button class="bd" id="cdc">Desconectar</button></div>
  <div id="cmsg" style="min-height:1.4em"></div>
  <details><summary style="cursor:pointer;font-weight:600">Como pegar o ID do cliente (uma vez só, grátis)</summary>
  <ol style="color:var(--m);padding-left:20px;margin:8px 0">
@@ -81,7 +122,7 @@
  <div style="text-align:right"><button id="ccl" class="bd">Fechar</button></div>
 </div></div>
 <div id="ov4" hidden><div>
- <b style="font-size:20px">⇅ Sincronização</b>
+ <b class="modal-title"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg> Sincronização</b>
  <p style="margin:0;color:var(--m)">Suas notas sincronizam sozinhas entre computador, tablet e celular, no mesmo Supabase do Corrente de Estudos, numa gaveta separada só da Velora. O backup em <b>.json</b> e no <b>Drive</b> continua como segurança. Sem login, a Velora funciona só neste aparelho.</p>
  <b id="sst"></b>
  <div id="slogin">
@@ -89,10 +130,17 @@
   <div style="display:flex;gap:8px;margin-top:8px"><input id="sem" type="email" placeholder="ou seu e-mail para receber o link de entrada"><button id="sml" class="bd">Enviar link</button></div>
  </div>
  <div id="sacts" hidden style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="snow">Sincronizar agora</button><button class="bd" id="sout">Sair</button></div>
+ <section id="storage" aria-label="Espaço das notas no Supabase" title="Tamanho das suas notas em relação aos 500 MB do Supabase">
+  <div class="storage-head"><span>Notas neste aparelho</span><span id="storage-percent">Calculando…</span></div>
+  <div class="storage-track" role="progressbar" aria-label="Espaço do Supabase utilizado pelas notas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="storage-fill"></div></div>
+  <div class="storage-details"><strong id="storage-used">—</strong><span id="storage-limit">de 500 MB no Supabase</span></div>
+  <div id="storage-note">Espaço das suas notas no Supabase.</div>
+  <div id="storage-warning" role="status" aria-live="polite" hidden></div>
+ </section>
  <div id="smsg" style="min-height:1.4em"></div>
  <div style="text-align:right"><button id="scl" class="bd">Fechar</button></div>
 </div></div>
 <div id="toast" hidden></div>
 <div id="ov" hidden><div><b>Markdown da nota</b><textarea id="ta" readonly></textarea>
   <div style="display:flex;gap:6px;justify-content:flex-end"><button id="cp">Copiar</button><button id="dw">Baixar .md</button><button id="cl">Fechar</button></div></div></div>
-<script src="sync.js?v=6"></script><script src="app.js?v=6"></script></body></html>
+<script src="sync.js?v=6"></script><script src="app.js?v=7"></script></body></html>

@@ -6,7 +6,9 @@ const $ = (s) => document.querySelector(s),
       /[&<>"]/g,
       (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
     ),
-  uid = () => Math.random().toString(36).slice(2, 9);
+  uid = () => Math.random().toString(36).slice(2, 9),
+  svgIcon = (n) =>
+    `<svg class="ic" aria-hidden="true"><use href="#i-${n}"></use></svg>`;
 let S,
   sr,
   sm,
@@ -199,9 +201,26 @@ window.addEventListener("popstate", () => {
 });
 
 /* ---------- sidebar ---------- */
-function row(i, d) {
-  const k = S.items.some((x) => x.p == i.id && !x.del);
-  return `<div class="row${i.id == S.cur ? " on" : ""}" data-id="${i.id}" draggable="true" style="padding-left:${6 + d * 14}px"><span style="width:12px;flex:none;text-align:center;color:var(--m)"${k ? ' data-a="tg"' : ""}>${k ? (i.o ? "▾" : "▸") : ""}</span><span style="flex:none">${esc(i.ic || "📄")}</span><span class="nm" title="${esc(i.n)}">${esc(i.n)}</span><span class="acts"><b data-a="np" title="Nova subpágina">＋</b><b data-a="menu" title="Opções">•••</b></span></div>`;
+function row(i, d, quick = false) {
+  const k = !quick && S.items.some((x) => x.p == i.id && !x.del);
+  const guides = quick
+    ? ""
+    : Array.from({ length: d }, (_, k) => `<span class="guide" style="left:${13 + k * 14}px" aria-hidden="true"></span>`).join("");
+  const toggle = quick
+    ? ""
+    : `<span class="row-toggle"${k ? ' data-a="tg" title="' + (i.o ? "Recolher" : "Expandir") + '"' : ""}>${k ? svgIcon(i.o ? "chevron-down" : "chevron-right") : ""}</span>`;
+  const acts = quick
+    ? ""
+    : `<span class="acts"><b data-a="np" title="Nova subpágina" aria-label="Nova subpágina">${svgIcon("plus")}</b><b data-a="menu" title="Opções" aria-label="Opções da página">${svgIcon("dots")}</b></span>`;
+  return `<div class="row${quick ? " quick" : ""}${i.id == S.cur ? " on" : ""}" data-id="${i.id}"${quick ? "" : ' data-tree="1" draggable="true"'} style="padding-left:${6 + d * 14}px">${guides}${toggle}<span class="row-page-icon">${esc(i.ic || "📄")}</span><span class="nm" title="${esc(i.n)}">${esc(i.n)}</span>${acts}</div>`;
+}
+function setSideOpen(open) {
+  const side = $("#side"), scrim = $("#side-scrim");
+  if (side) side.classList.toggle("open", !!open);
+  if (scrim) scrim.hidden = !open || innerWidth > 900;
+  document.body.classList.toggle("side-open", !!open && innerWidth <= 900);
+  const hb = $("#hb");
+  if (hb) hb.setAttribute("aria-expanded", open ? "true" : "false");
 }
 function kids(p, d) {
   return S.items
@@ -227,18 +246,27 @@ function render() {
   const trEl = $("#tr"),
     keepScroll = trEl ? trEl.scrollTop : 0;
   const fv = S.items.filter((i) => i.f && !hid(i));
+  const recent = S.items
+    .filter((i) => !i.f && !hid(i) && typeof i.up == "number")
+    .sort((a, b) => b.up - a.up)
+    .slice(0, 5);
   const h =
     (fv.length
-      ? '<div class="h">⭐ Favoritos</div>' + fv.map((i) => row(i, 0)).join("")
+      ? `<div class="h">${svgIcon("star")} Favoritos</div>` +
+        fv.map((i) => row(i, 0, true)).join("")
       : "") +
-    '<div class="h">Pastas e notas</div>' +
+    (recent.length
+      ? `<div class="h">${svgIcon("clock")} Recentes</div>` +
+        recent.map((i) => row(i, 0, true)).join("")
+      : "") +
+    `<div class="h">${svgIcon("folder")} Pastas e notas</div>` +
     kids(null, 0);
   $("#tr").innerHTML = h;
   $("#tr").scrollTop = keepScroll;
 }
 function scrollRowIntoView(id) {
   requestAnimationFrame(() => {
-    const el = document.querySelector(`#tr .row[data-id="${id}"]`);
+    const el = document.querySelector(`#tr .row[data-tree="1"][data-id="${id}"]`);
     if (el) el.scrollIntoView({ block: "nearest" });
   });
 }
@@ -265,7 +293,7 @@ function mk(t, p) {
 function ren(id) {
   const i = get(id);
   render();
-  const el = document.querySelector(`.row[data-id="${id}"] .nm`);
+  const el = document.querySelector(`.row[data-tree="1"][data-id="${id}"] .nm`);
   if (!el) return;
   el.innerHTML = `<input value="${esc(i.n)}">`;
   const inpEl = el.firstChild;
@@ -348,7 +376,7 @@ $("#tr").onclick = (e) => {
   } else if (k == "menu") {
     pop(
       a,
-      '<div class="it" data-c="rn">✎ Renomear</div><div class="it" data-c="np">＋ Nova subpágina</div><div class="it" data-c="del">🗑 Excluir</div>',
+`<div class="it" data-c="rn">${svgIcon("pencil")} Renomear</div><div class="it" data-c="np">${svgIcon("plus")} Nova subpágina</div><div class="it" data-c="del">${svgIcon("trash")} Excluir</div>`,
       (c) => {
         if (c == "rn") ren(id);
         else if (c == "np") {
@@ -366,12 +394,12 @@ $("#tr").onclick = (e) => {
     render();
   } else {
     openNote(id);
-    $("#side").classList.remove("open");
+    setSideOpen(false);
   }
 };
 $("#nn").onclick = () => mk("note", null);
 const tgSide = () => {
-  if (innerWidth <= 700) $("#side").classList.toggle("open");
+  if (innerWidth <= 900) setSideOpen(!$("#side").classList.contains("open"));
   else {
     document.body.classList.toggle("col");
     try {
@@ -384,6 +412,10 @@ const tgSide = () => {
   }
 };
 $("#hb").onclick = $("#sc").onclick = $("#hb2").onclick = tgSide;
+if ($("#side-scrim")) $("#side-scrim").onclick = () => setSideOpen(false);
+window.addEventListener("resize", () => {
+  if (innerWidth > 900) setSideOpen(false);
+});
 $("#wd").onclick = () => {
   document.body.classList.toggle("wide");
   try {
@@ -465,8 +497,21 @@ function head() {
     );
     $("#bc").innerHTML = parts.join('<span class="bc-sep">/</span>');
   }
-  $("#fav").textContent = i.f ? "★" : "☆";
+  const fav = $("#fav");
+  fav.innerHTML = svgIcon(i.f ? "star-fill" : "star");
+  fav.classList.toggle("on", !!i.f);
+  fav.setAttribute("aria-pressed", i.f ? "true" : "false");
+  fav.title = i.f ? "Remover dos favoritos" : "Favoritar";
+  fav.setAttribute("aria-label", fav.title);
   $("#pi").textContent = i.ic || "📄";
+  const hasCover = i.cover !== false;
+  if ($("#cover")) $("#cover").hidden = !hasCover;
+  if ($("#head")) $("#head").classList.toggle("has-cover", hasCover);
+  const coverBtn = $("#cover-toggle");
+  if (coverBtn) {
+    coverBtn.innerHTML = svgIcon("image") + (hasCover ? " Ocultar capa" : " Mostrar capa");
+    coverBtn.setAttribute("aria-pressed", hasCover ? "true" : "false");
+  }
 }
 function autoTitle() {
   const t = $("#ti");
@@ -526,19 +571,28 @@ $("#fav").onclick = () => {
   render();
   head();
 };
+function toggleCover() {
+  const i = get(S.cur);
+  if (!i) return;
+  if (i.cover === false) delete i.cover;
+  else i.cover = false;
+  save();
+  head();
+}
+if ($("#cover-toggle")) $("#cover-toggle").onclick = toggleCover;
 $("#dl").onclick = () => confirmDel(S.cur);
 $("#mv").onclick = (e) => {
   const i = get(S.cur),
     f = [
-      ["root", "📁 Raiz"],
+      ["root", "Raiz"],
       ...S.items
         .filter((x) => !isDesc(x, i.id) && !hid(x))
-        .map((x) => [x.id, (x.t == "folder" ? "📁 " : "📄 ") + path(x.id)]),
+        .map((x) => [x.id, path(x.id), x.t == "folder" ? "folder" : "file"]),
     ];
   pop(
     e.currentTarget,
     f
-      .map((x) => `<div class="it" data-c="${x[0]}">${esc(x[1])}</div>`)
+      .map((x) => `<div class="it" data-c="${x[0]}">${svgIcon(x[2] || "folder")} ${esc(x[1])}</div>`)
       .join(""),
     (c) => {
       i.p = c == "root" ? null : c;
@@ -728,7 +782,17 @@ $("#tb").onclick = (e) => {
     $("#tb-more").hidden = true;
   }
 };
-/* Barra de seleção enxuta posicionada sem cobrir as linhas acima da seleção (Correção 5) */
+/* Barra de formatação flutuante: perto da seleção no desktop e
+   ancorada acima do teclado virtual em telas de toque. */
+let tbHover = false;
+const coarsePointer = () =>
+  !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+function dockToolbar() {
+  const t = $("#tb");
+  t.classList.add("on", "dock");
+  t.style.left = "";
+  t.style.top = "";
+}
 function bubble() {
   const s = getSelection(),
     t = $("#tb"),
@@ -741,15 +805,25 @@ function bubble() {
     !ed.contains(el) ||
     el.closest(".cb")
   ) {
-    if (!t.contains(document.activeElement)) {
-      t.classList.remove("on");
-      $("#tb-more").hidden = true;
+    if (
+      (!el || ed.contains(el)) &&
+      (t.contains(document.activeElement) || document.activeElement === ed || tbHover)
+    ) {
+      dockToolbar();
+      return;
     }
+    t.classList.remove("on", "dock");
+    $("#tb-more").hidden = true;
+    return;
+  }
+  if (coarsePointer()) {
+    dockToolbar();
     return;
   }
   const r = s.getRangeAt(0).getBoundingClientRect();
   if (!r.width && !r.height) return;
   t.classList.add("on");
+  t.classList.remove("dock");
   const w = t.offsetWidth;
   const h = t.offsetHeight;
   t.style.left =
@@ -762,6 +836,21 @@ function bubble() {
   } else {
     t.style.top = Math.min(belowTop, innerHeight - h - 8) + "px";
   }
+}
+ed.addEventListener("focus", () => setTimeout(bubble, 0));
+ed.addEventListener("blur", () => setTimeout(bubble, 0));
+ed.addEventListener("mouseenter", () => { tbHover = true; bubble(); });
+ed.addEventListener("mouseleave", () => { tbHover = false; bubble(); });
+function syncKeyboardOffset() {
+  const vv = window.visualViewport;
+  const offset = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty("--kb-offset", offset + "px");
+  if ($("#tb").classList.contains("dock")) bubble();
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", syncKeyboardOffset);
+  visualViewport.addEventListener("scroll", syncKeyboardOffset);
+  syncKeyboardOffset();
 }
 $("#ff").onchange = (e) => {
   if (e.target.value) ex("fontName", e.target.value);
@@ -1122,6 +1211,11 @@ const nf = (s) =>
     "pre", "hr", "img", "tab", "col2", "col3", "tog", "pg",
   ]);
 
+const SL_ICON = {
+  ul: "list", todo: "check-square", quote: "quote", call: "bulb",
+  pre: "code", img: "image", tab: "table", col2: "columns",
+  col3: "columns", tog: "chevron-right", pg: "file-plus", link: "link",
+};
 const drawSl = () => {
   let lastGrp = null;
   $("#sl").innerHTML = sm.l
@@ -1132,7 +1226,7 @@ const drawSl = () => {
       return (
         header +
         `<div class="sl-it${k == si ? " on" : ""}" data-k="${k}">
-          <span class="sl-ic">${esc(x[3])}</span>
+          <span class="sl-ic">${SL_ICON[x[0]] ? svgIcon(SL_ICON[x[0]]) : esc(x[3])}</span>
           <div class="sl-tx">
             <div class="sl-tt">${esc(x[1])}</div>
             <div class="sl-ds">${esc(x[4])}</div>
@@ -1477,15 +1571,18 @@ ed.addEventListener("change", (e) => {
   }
 });
 const TH = [
-    ["dark", "🟣", "Escuro (roxo)"],
-    ["black", "⚫", "Preto"],
-    ["grafite", "🔘", "Grafite"],
-    ["light", "☀️", "Claro"],
-    ["auto", "🖥", "Automático (sistema)"],
+    ["dark", "moon", "Escuro (roxo)", "#6552e6"],
+    ["black", "moon", "Preto", "#09090b"],
+    ["grafite", "palette", "Grafite", "#7ba3ff"],
+    ["light", "sun", "Claro", "#f3f1fa"],
+    ["auto", "monitor", "Automático (sistema)", "#9b8cff"],
   ],
   icon = () => {
     const t = document.documentElement.dataset.theme || "auto";
-    $("#th").textContent = (TH.find((x) => x[0] == t) || TH[3])[1];
+    const cur = TH.find((x) => x[0] == t) || TH[4];
+    $("#th").innerHTML = svgIcon(cur[1]);
+    $("#th").title = "Tema: " + cur[2];
+    $("#th").setAttribute("aria-label", "Tema atual: " + cur[2] + ". Escolher tema");
   },
   setTh = (t) => {
     const r = document.documentElement;
@@ -1508,7 +1605,7 @@ $("#th").onclick = (e) =>
   pop(
     e.currentTarget,
     TH.map(
-      (x) => `<div class="it" data-c="${x[0]}">${x[1]} ${x[2]}</div>`,
+      (x) => `<div class="it" data-c="${x[0]}"><span class="theme-dot" style="background:${x[3]}"></span>${svgIcon(x[1])} ${x[2]}</div>`,
     ).join(""),
     setTh,
   );
@@ -1843,6 +1940,7 @@ function norm(a) {
       f: !!i.f,
       o: i.o ? 1 : 0,
       ...(typeof i.up == "number" ? { up: i.up } : {}),
+      ...(i.cover === false ? { cover: false } : {}),
       ...(typeof i.del == "number" ? { del: i.del } : {}),
       ...(i.origin == "welcome" ? { origin: "welcome" } : {}),
     });
@@ -2800,8 +2898,11 @@ document.addEventListener("keydown", (e) => {
     $("#sl").hidden = true;
     return;
   }
+  if ($("#side").classList.contains("open")) {
+    setSideOpen(false);
+  }
   if ($("#tb").classList.contains("on")) {
-    $("#tb").classList.remove("on");
+    $("#tb").classList.remove("on", "dock");
     $("#tb-more").hidden = true;
     return;
   }
@@ -2820,9 +2921,6 @@ document.addEventListener("keydown", (e) => {
   if (!$("#ov").hidden) {
     $("#ov").hidden = true;
     return;
-  }
-  if ($("#side").classList.contains("open")) {
-    $("#side").classList.remove("open");
   }
 });
 
@@ -3172,11 +3270,14 @@ document.addEventListener("keydown", (e) => {
 });
 /* menu da página na barra superior */
 $("#pgmenu").onclick = (e) => {
+  const i = get(S.cur);
+  const coverLabel = i && i.cover === false ? "Mostrar capa" : "Ocultar capa";
   pop(
     e.currentTarget,
-    '<div class="it" data-c="wd">⇔ Largura da página</div><div class="it" data-c="md">⬇ Exportar .md</div><div class="it" data-c="mv">Mover para…</div><div class="it" data-c="dl">🗑 Excluir página</div>',
+    `<div class="it" data-c="wd">${svgIcon("width")} Largura da página</div><div class="it" data-c="cover">${svgIcon("image")} ${coverLabel}</div><div class="it" data-c="md">${svgIcon("download")} Exportar .md</div><div class="it" data-c="mv">${svgIcon("move")} Mover para…</div><div class="it" data-c="dl">${svgIcon("trash")} Excluir página</div>`,
     (c) => {
       if (c == "dl") confirmDel(S.cur);
+      else if (c == "cover") toggleCover();
       else if (c == "mv") moveMenu($("#pgmenu"));
       else $("#" + c).click();
     },
@@ -3185,14 +3286,14 @@ $("#pgmenu").onclick = (e) => {
 function moveMenu(anchor) {
   const i = get(S.cur),
     f = [
-      ["root", "📁 Raiz"],
+      ["root", "Raiz"],
       ...S.items
         .filter((x) => !isDesc(x, i.id) && !hid(x))
-        .map((x) => [x.id, (x.t == "folder" ? "📁 " : "📄 ") + path(x.id)]),
+        .map((x) => [x.id, path(x.id), x.t == "folder" ? "folder" : "file"]),
     ];
   pop(
     anchor,
-    f.map((x) => `<div class="it" data-c="${x[0]}">${esc(x[1])}</div>`).join(""),
+    f.map((x) => `<div class="it" data-c="${x[0]}">${svgIcon(x[2] || "folder")} ${esc(x[1])}</div>`).join(""),
     (c) => {
       i.p = c == "root" ? null : c;
       if (i.p) get(i.p).o = 1;
@@ -3554,7 +3655,7 @@ window.__veloraSaved = () => {
   clearTimeout(sbTimer);
   sbTimer = setTimeout(() => syncNow(false), 2500);
 };
-if (sbBtn) sbBtn.onclick = () => { $("#ov4").hidden = false; syncNow(false); };
+if (sbBtn) sbBtn.onclick = () => { updateStorageMeter(false); $("#ov4").hidden = false; syncNow(false); };
 $("#scl").onclick = () => ($("#ov4").hidden = true);
 $("#sgh").onclick = () => { try { VS.loginGitHub(); } catch (e) { $("#smsg").textContent = e.message; } };
 $("#sml").onclick = async () => {

@@ -1687,3 +1687,24 @@ body.wide #topbar, body.wide #head, body.wide #ed, body.wide #cover { max-width:
 body.side-open, body.side-open main { overflow: hidden; }
 main { scroll-padding-bottom: 128px; }
 #tb.dock { opacity: .97; }
+
+/* ---- backup automático de segurança (janela de sincronização) ---- */
+/* Confirmações (ask) precisam ficar acima da janela de sincronização. */
+#ov2 { z-index: 70; }
+#backups { border: 1px solid var(--b); background: color-mix(in srgb, var(--p2) 42%, transparent); padding: 12px; border-radius: 12px; font-size: 12px; }
+.backups-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--t); font-weight: 600; margin-bottom: 6px; }
+.backups-head .ic { width: 15px; height: 15px; vertical-align: -2px; }
+.backups-note { margin: 0 0 8px; color: var(--m); font-size: 11px; line-height: 1.45; }
+#backup-list { display: flex; flex-direction: column; }
+.backup-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--b); }
+.backup-row:first-child { border-top: 0; }
+.backup-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.backup-day { color: var(--t); font-weight: 600; font-size: 12.5px; }
+.backup-kind { color: var(--m); font-size: 11px; }
+.backup-restore { flex: none; }
+.backup-restore .ic { width: 15px; height: 15px; }
+.backup-restore[disabled] { opacity: .55; cursor: default; }
+#backup-msg { color: var(--m); font-size: 11.5px; line-height: 1.45; }
+#backup-msg:empty { display: none; }
+#backup-last { color: var(--m); font-size: 11.5px; margin-bottom: 4px; }
+#backup-last:empty { display: none; }

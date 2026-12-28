@@ -3401,7 +3401,11 @@ let sbBusy = false,
   sbLastTry = 0,
   sbPendingRemote = null,
   sbWatching = false,
-  sbConflictRevision = 0;
+  sbConflictRevision = 0,
+  sbRestoring = false,
+  sbBackupBusy = false,
+  sbBackupPromise = null,
+  sbBackupRows = [];
 /* Digitando em qualquer campo (editor, título, busca, texto longo):
    baixar da nuvem redesenha a tela e apagaria texto ainda não salvo. */
 function sbTyping() {
@@ -3513,6 +3517,7 @@ function sbShowConflict(session, row) {
           VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
           sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + " (versão da nuvem). A deste aparelho ficou em backup local.");
           toast("Versão da nuvem aplicada. A anterior ficou em backup local.");
+          sbAfterSync(session, row.revision);
         }
       }],
       ["Usar a deste aparelho", async () => {
@@ -3523,6 +3528,7 @@ function sbShowConflict(session, row) {
           VS.setMeta({ revision: pushed.revision, hash: VS.hashState(S) });
           sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + " (versão deste aparelho). A da nuvem ficou em backup local.");
           toast("Versão deste aparelho enviada. A da nuvem ficou em backup local.");
+          sbAfterSync(session, pushed.revision);
         } catch (e) {
           sbStatus("err", "Erro ao sincronizar", e.message);
         }
@@ -3531,8 +3537,232 @@ function sbShowConflict(session, row) {
     ],
   );
 }
+/* ---------- backup automático de segurança ----------
+   Depois de sincronizar com sucesso, guarda a primeira cópia do dia
+   (app_backups, app='velora'); restaurar fica na janela de
+   sincronização, abaixo do medidor. Falha aqui é silenciosa e nunca
+   quebra a sincronização. */
+function sbCanonicalState() {
+  return JSON.parse(JSON.stringify(Object.assign({}, S, { schema: 1 })));
+}
+function sbAfterSync(session, revision) {
+  if (!VS || sbRestoring || sbBackupBusy || sbConflict || sbTyping()) return null;
+  if (revision == null || !isFinite(Number(revision))) return null;
+  if (VS.isSampleState(S)) return null;
+  const snapshot = sbCanonicalState();
+  sbBackupBusy = true;
+  sbBackupPromise = (async () => {
+    try {
+      const s = session || (await VS.currentSession().catch(() => null));
+      if (!s || sbRestoring) return;
+      await VS.ensureDailyBackup(s, snapshot, revision, {
+        conflict: sbConflict,
+        typing: sbTyping(),
+      });
+      if (!$("#ov4").hidden) sbLoadBackups();
+    } catch (e) {
+      /* Silêncio total: tenta de novo no próximo sync/abertura. */
+    } finally {
+      sbBackupBusy = false;
+      sbBackupPromise = null;
+    }
+  })();
+  return sbBackupPromise;
+}
+function sbRenderBackups(rows, message) {
+  sbBackupRows = rows || [];
+  const list = $("#backup-list"), msg = $("#backup-msg");
+  if (!list) return;
+  const last = $("#backup-last");
+  if (last)
+    last.textContent = sbBackupRows.length
+      ? "Última cópia: " + VS.formatBackupWhen(sbBackupRows[0]).toLowerCase() + "."
+      : "";
+  list.innerHTML = sbBackupRows
+    .map(
+      (r, idx) =>
+        `<div class="backup-row"><div class="backup-info"><span class="backup-day">${esc(VS.formatBackupWhen(r))}</span><span class="backup-kind">${r.kind === "pre-restore" ? "Cópia de antes de uma restauração" : "Cópia diária automática"}</span></div><button class="bd backup-restore" data-backup-idx="${idx}" ${sbRestoring ? "disabled" : ""}>${svgIcon("undo")} Restaurar</button></div>`,
+    )
+    .join("");
+  list.querySelectorAll(".backup-restore").forEach((b) => {
+    b.onclick = () => sbAskRestore(sbBackupRows[Number(b.dataset.backupIdx)]);
+  });
+  if (msg) msg.textContent = message || (sbBackupRows.length ? "" : "Nenhuma cópia ainda. A primeira cópia do dia aparece depois de sincronizar.");
+}
+async function sbLoadBackups() {
+  if (!VS) return;
+  if (!VS.getSession()) {
+    sbRenderBackups([], "Entre para ver e restaurar as cópias automáticas.");
+    return;
+  }
+  try {
+    const session = await VS.currentSession();
+    if (!session) {
+      sbRenderBackups([], "Entre para ver e restaurar as cópias automáticas.");
+      return;
+    }
+    sbRenderBackups(await VS.fetchBackups(session));
+  } catch (e) {
+    /* Tabela ainda não criada ou rede fora: degrada em silêncio. */
+    sbRenderBackups([], "As cópias automáticas aparecerão aqui depois da primeira sincronização do dia.");
+  }
+}
+/* Flush do editor antes de restaurar: título e corpo entram no estado
+   e o debounce de salvar é descarregado na hora. */
+function sbFlushEditor() {
+  try { clearTimeout(ht); } catch (e) {}
+  const i = get(S.cur);
+  if (i) {
+    const ti = $("#ti");
+    if (ti && ti.value) i.n = ti.value;
+    if (ed && !$("#main").hidden) i.h = ed.innerHTML;
+  }
+  clearTimeout(tm);
+  save();
+}
+function sbRestoreBlockedReason() {
+  if (sbConflict) return "Há um conflito de sincronização pendente. Resolva o conflito antes de restaurar uma cópia.";
+  if (sbTyping()) return "Você está digitando. Saia do editor antes de restaurar uma cópia.";
+  if (sbPendingRemote) return "Há uma versão nova da nuvem esperando. Sincronize antes de restaurar uma cópia.";
+  const meta = VS.getMeta();
+  if (!meta.hash || VS.hashState(S) !== meta.hash)
+    return "Há alteração neste aparelho ainda não sincronizada. Sincronize antes de restaurar uma cópia.";
+  return "";
+}
+async function sbAskRestore(row) {
+  if (!row || sbRestoring) return;
+  if (sbConflict || sbTyping()) {
+    const blocked = sbRestoreBlockedReason();
+    $("#backup-msg").textContent = blocked;
+    toast(blocked);
+    return;
+  }
+  /* 1) Validar a cópia (app, estrutura, hash) antes de qualquer flush
+        ou substituição. */
+  let full;
+  try {
+    const session = await VS.currentSession();
+    if (!session) throw new Error("Entre para restaurar uma cópia.");
+    full = await VS.fetchBackup(session, row);
+    if (!full) throw new Error("Esta cópia não foi encontrada na nuvem; nada foi alterado.");
+    const invalid = VS.validateBackup(full);
+    if (invalid) throw new Error(invalid);
+  } catch (e) {
+    $("#backup-msg").textContent = e.message;
+    toast(e.message);
+    return;
+  }
+  /* 2) Flush do editor/debounce e bloqueios (conflito, digitação,
+        alteração ainda não sincronizada). */
+  sbFlushEditor();
+  const blocked = sbRestoreBlockedReason();
+  if (blocked) {
+    $("#backup-msg").textContent = blocked;
+    toast(blocked);
+    return;
+  }
+  const when = VS.formatBackupWhen(full);
+  ask(
+    "Restaurar a cópia de " + when.toLowerCase() + "?",
+    "Isso substitui os dados atuais em todos os aparelhos pela cópia de " +
+      when.toLowerCase() +
+      ". Antes de substituir, o estado atual será preservado numa nova cópia de segurança, para você poder voltar.",
+    [
+      ["Cancelar", () => { $("#ov2").onkeydown = null; }],
+      ["Restaurar", () => { $("#ov2").onkeydown = null; sbRestoreBackup(full); }],
+    ],
+  );
+  /* Cancelar com foco inicial e sem Enter padrão para restaurar. */
+  const btns = [...document.querySelectorAll("#ovb button")];
+  if (btns[0]) btns[0].focus();
+  $("#ov2").onkeydown = (e) => {
+    if (e.key === "Enter" && document.activeElement !== btns[0]) e.preventDefault();
+  };
+}
+function sbSetRestoringUI(on) {
+  if (ed) ed.contentEditable = on ? "false" : "true";
+  const ti = $("#ti");
+  if (ti) ti.disabled = on;
+  ["#snow", "#sout", "#scl"].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.disabled = on;
+  });
+  document.querySelectorAll(".backup-restore").forEach((b) => (b.disabled = on));
+  const ov = $("#ov4");
+  if (ov) ov.setAttribute("aria-busy", on ? "true" : "false");
+}
+async function sbRestoreBackup(full) {
+  if (!full || sbRestoring) return;
+  const ref = full;
+  /* Nunca restaurar (nem limpar retenção) ao mesmo tempo que a cópia
+     diária está sendo gravada: espera ela terminar. */
+  if (sbBackupPromise) {
+    try { await sbBackupPromise; } catch (e) {}
+  }
+  sbFlushEditor();
+  const blocked = sbRestoreBlockedReason();
+  if (blocked) {
+    $("#backup-msg").textContent = blocked;
+    toast(blocked);
+    return;
+  }
+  /* Suspender vigia e timers que escrevem; bloquear edição e ações
+     conflitantes até a nova revisão ser aceita pelo banco. */
+  clearTimeout(sbTimer);
+  clearTimeout(idbTimer);
+  let restoredOk = false;
+  sbRestoring = true;
+  sbBusy = true;
+  sbSetRestoringUI(true);
+  $("#backup-msg").textContent = "Restaurando a cópia… não feche o app nem edite até terminar.";
+  sbStatus("busy", "Restaurando cópia…", "Restaurando a cópia de " + VS.formatBackupWhen(ref).toLowerCase() + "…");
+  try {
+    const session = await VS.currentSession();
+    if (!session) throw new Error("Entre para restaurar uma cópia.");
+    const meta = VS.getMeta();
+    const knownRevision = meta.revision != null ? meta.revision : null;
+    const result = await VS.restoreBackup(
+      session,
+      full,
+      sbCanonicalState(),
+      knownRevision,
+      (state) => (applyState(state, true) ? sbCanonicalState() : null),
+      { conflict: sbConflict, typing: sbTyping(), localUnsynced: !!sbRestoreBlockedReason() },
+    );
+    /* Sucesso só depois da persistência local e da nova revisão aceita
+       pelo banco (restoreBackup só volta depois do CAS). */
+    try {
+      const gen = localGen() + 1;
+      try { localStorage.setItem("velora-local-gen", String(gen)); } catch (e) {}
+      await idbPut("state", { ts: Date.now(), gen, state: S });
+    } catch (e) {}
+    VS.setMeta({ revision: result.revision, hash: VS.hashState(S) });
+    render();
+    load();
+    updateStorageMeter(false);
+    sbStatus("ok", "Sincronizado ✓", "Cópia de " + VS.formatBackupWhen(ref).toLowerCase() + " restaurada às " + sbTime() + " e enviada para os outros aparelhos.");
+    $("#backup-msg").textContent = "";
+    toast("Cópia restaurada ✓");
+    if (window.__veloraBc) window.__veloraBc.postMessage("synced");
+    sbLoadBackups();
+    restoredOk = true;
+  } catch (e) {
+    const message = (e && e.message) || "Não consegui restaurar esta cópia.";
+    sbStatus("err", "Não consegui restaurar", message);
+    $("#backup-msg").textContent = message;
+    toast("Não consegui restaurar a cópia.");
+  } finally {
+    sbRestoring = false;
+    sbBusy = false;
+    sbSetRestoringUI(false);
+    /* Vigia religa só após a confirmação remota, já com a nova
+       revisão conhecida (meta); em falha, o ciclo normal retoma. */
+    if (restoredOk) watchTick();
+  }
+}
+
 async function syncNow(manual) {
-  if (!VS || !VS.isConfigured() || sbBusy || sbConflict) return;
+  if (!VS || !VS.isConfigured() || sbBusy || sbConflict || sbRestoring) return;
   sbBusy = true;
   try {
     const session = await VS.currentSession().catch((e) => {
@@ -3566,6 +3796,7 @@ async function syncNow(manual) {
       VS.setMeta({ revision: row.revision, hash: localHash });
       sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + ".");
       if (manual) toast("Tudo sincronizado ✓");
+      sbAfterSync(session, row.revision);
     } else if (action === "pull") {
       if (sbTyping()) {
         sbPendingRemote = row;
@@ -3574,6 +3805,7 @@ async function syncNow(manual) {
         VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
         sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
         toast("Notas atualizadas da nuvem ✓");
+        sbAfterSync(session, row.revision);
       } else {
         sbStatus("err", "Erro ao sincronizar", "A versão da nuvem veio inválida; nada foi alterado aqui.");
       }
@@ -3584,6 +3816,7 @@ async function syncNow(manual) {
       sbStatus("ok", "Sincronizado ✓", "Sincronizado às " + sbTime() + ".");
       if (window.__veloraBc) window.__veloraBc.postMessage("synced");
       if (manual) toast("Sincronizado ✓");
+      sbAfterSync(session, pushed.revision);
     } else {
       sbShowConflict(session, row);
     }
@@ -3608,7 +3841,7 @@ async function syncNow(manual) {
 async function watchTick() {
   if (!VS || !VS.isConfigured() || sbWatching) return;
   if (!navigator.onLine || document.hidden) return;
-  if (sbBusy || sbConflict || sbTyping()) return;
+  if (sbBusy || sbConflict || sbRestoring || sbTyping()) return;
   if (!VS.getSession()) return;
   sbWatching = true;
   try {
@@ -3640,6 +3873,7 @@ async function watchTick() {
 setInterval(() => { watchTick(); }, 12000);
 window.__veloraSaved = () => {
   sbEditedAfterBoot = true;
+  if (sbRestoring) return;
   idbSaveSoon();
   if (!VS || !VS.getSession() || sbConflict) return;
   const meta = VS.getMeta();
@@ -3647,7 +3881,7 @@ window.__veloraSaved = () => {
   clearTimeout(sbTimer);
   sbTimer = setTimeout(() => syncNow(false), 2500);
 };
-if (sbBtn) sbBtn.onclick = () => { updateStorageMeter(false); $("#ov4").hidden = false; syncNow(false); };
+if (sbBtn) sbBtn.onclick = () => { updateStorageMeter(false); $("#ov4").hidden = false; sbLoadBackups(); syncNow(false); };
 $("#scl").onclick = () => ($("#ov4").hidden = true);
 $("#sgh").onclick = () => { try { VS.loginGitHub(); } catch (e) { $("#smsg").textContent = e.message; } };
 $("#sml").onclick = async () => {
@@ -3664,6 +3898,7 @@ $("#snow").onclick = () => {
     if (applyState(row.state, true)) {
       VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
       sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
+      sbAfterSync(null, row.revision);
     }
     return;
   }
@@ -3675,6 +3910,7 @@ $("#sout").onclick = async () => {
   $("#sacts").hidden = true;
   sbStatus("", "Entrar", "Você saiu. Suas notas continuam neste aparelho e na nuvem.");
   $("#smsg").textContent = "";
+  sbLoadBackups();
 };
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
@@ -3702,6 +3938,7 @@ document.addEventListener("focusout", () => {
       if (applyState(row.state, true)) {
         VS.setMeta({ revision: row.revision, hash: VS.hashState(S) });
         sbStatus("ok", "Sincronizado ✓", "Baixado da nuvem às " + sbTime() + ".");
+        sbAfterSync(null, row.revision);
       }
     } else syncNow(false);
   }, 0);

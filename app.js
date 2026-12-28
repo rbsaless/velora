@@ -246,18 +246,10 @@ function render() {
   const trEl = $("#tr"),
     keepScroll = trEl ? trEl.scrollTop : 0;
   const fv = S.items.filter((i) => i.f && !hid(i));
-  const recent = S.items
-    .filter((i) => !i.f && !hid(i) && typeof i.up == "number")
-    .sort((a, b) => b.up - a.up)
-    .slice(0, 5);
   const h =
     (fv.length
       ? `<div class="h">${svgIcon("star")} Favoritos</div>` +
         fv.map((i) => row(i, 0, true)).join("")
-      : "") +
-    (recent.length
-      ? `<div class="h">${svgIcon("clock")} Recentes</div>` +
-        recent.map((i) => row(i, 0, true)).join("")
       : "") +
     `<div class="h">${svgIcon("folder")} Pastas e notas</div>` +
     kids(null, 0);
